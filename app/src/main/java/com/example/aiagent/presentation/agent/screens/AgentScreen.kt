@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -29,11 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.agent.context.ContextUsageSnapshot
 import com.example.aiagent.core.agent.engine.AgentState
@@ -74,6 +79,7 @@ fun AgentScreen(
 ) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    var showConversationsMenu by remember { mutableStateOf(false) }
 
     // Determine if user has scrolled away from the bottom
     val isScrolledToBottom by remember {
@@ -116,6 +122,43 @@ fun AgentScreen(
                             contentDescription = "New Session",
                             onClick = { onIntent(AgentIntent.CreateNewSession) }
                         )
+                        if (state.workspaceConversations.size > 1) {
+                            Box {
+                                IconButton(
+                                    icon = AppIcons.More,
+                                    contentDescription = "Conversations",
+                                    onClick = { showConversationsMenu = true }
+                                )
+                                DropdownMenu(
+                                    expanded = showConversationsMenu,
+                                    onDismissRequest = { showConversationsMenu = false }
+                                ) {
+                                    state.workspaceConversations.forEach { conv ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(
+                                                        text = conv.title,
+                                                        style = AppTheme.typography.bodySmall,
+                                                        color = if (conv.id == state.sessionId) AppTheme.colors.primary else AppTheme.colors.textPrimary,
+                                                        fontWeight = if (conv.id == state.sessionId) FontWeight.Bold else FontWeight.Normal
+                                                    )
+                                                    Text(
+                                                        text = conv.status,
+                                                        style = AppTheme.typography.caption,
+                                                        color = AppTheme.colors.textTertiary
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                showConversationsMenu = false
+                                                onIntent(AgentIntent.SwitchSession(conv.id))
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             )
@@ -155,6 +198,45 @@ fun AgentScreen(
                         maxIterations = state.maxIterations,
                         onStopClick = { onIntent(AgentIntent.StopExecution) }
                     )
+
+                    // Workspace & Working Directory Status Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppTheme.spacing.xs, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Folder,
+                                contentDescription = "Workspace",
+                                tint = AppTheme.colors.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = state.workspaceName,
+                                style = AppTheme.typography.caption,
+                                color = AppTheme.colors.textPrimary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                        ) {
+                            Text(
+                                text = "Dir:",
+                                style = AppTheme.typography.caption,
+                                color = AppTheme.colors.textTertiary
+                            )
+                            InlineCode(code = state.workingDirectory)
+                        }
+                    }
                 }
 
                 // Security Approval Card (Pinned if active)

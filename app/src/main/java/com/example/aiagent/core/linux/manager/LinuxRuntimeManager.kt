@@ -7,6 +7,7 @@ import com.example.aiagent.core.linux.profile.RuntimeProfile
 import com.example.aiagent.core.linux.profile.RuntimeProfileRegistry
 import com.example.aiagent.core.linux.terminal.TerminalSession
 import com.example.aiagent.core.linux.terminal.TerminalSessionManager
+import com.example.aiagent.domain.workspace.model.Workspace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +24,10 @@ interface LinuxRuntimeManager {
     suspend fun startInstallation(forceReinstall: Boolean = false)
     fun cancelInstallation()
     fun getActiveProfile(): RuntimeProfile?
-    fun launchTerminalSession(): TerminalSession
+    fun launchTerminalSession(
+        workspace: Workspace? = null,
+        workingDirectory: String? = null
+    ): TerminalSession
 }
 
 class DefaultLinuxRuntimeManager(
@@ -99,9 +103,16 @@ class DefaultLinuxRuntimeManager(
         return profileRegistry.resolveCompatibleProfile(supportedAbis)
     }
 
-    override fun launchTerminalSession(): TerminalSession {
+    override fun launchTerminalSession(
+        workspace: Workspace?,
+        workingDirectory: String?
+    ): TerminalSession {
         val profile = getActiveProfile()
             ?: throw IllegalStateException("Cannot launch terminal: no compatible runtime profile available")
-        return sessionManager.startSession(profile)
+        return sessionManager.startSession(
+            profile = profile,
+            workspace = workspace,
+            workingDirectory = workingDirectory
+        )
     }
 }

@@ -5,15 +5,34 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
+    tableName = "workspaces",
+    indices = [Index(value = ["lastOpenedAt"])]
+)
+data class WorkspaceEntity(
+    @PrimaryKey
+    val id: String,
+    val name: String,
+    val hostPath: String,
+    val guestPath: String = "/workspace",
+    val createdAt: Long = System.currentTimeMillis(),
+    val lastOpenedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
     tableName = "agent_sessions",
-    indices = [Index(value = ["updatedAt"])]
+    indices = [
+        Index(value = ["updatedAt"]),
+        Index(value = ["workspaceId", "updatedAt"])
+    ]
 )
 data class AgentSessionEntity(
     @PrimaryKey
     val id: String,
+    val workspaceId: String = "default",
     val title: String,
     val providerId: String,
     val modelId: String,
+    val currentWorkingDirectory: String = "/workspace",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val status: String = "IDLE",

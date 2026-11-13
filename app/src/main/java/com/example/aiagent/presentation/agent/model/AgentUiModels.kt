@@ -4,6 +4,7 @@ import com.example.aiagent.core.agent.context.ContextUsageSnapshot
 import com.example.aiagent.core.agent.engine.AgentState
 import com.example.aiagent.core.agent.engine.PendingApproval
 import com.example.aiagent.core.agent.tool.ToolExecutionResult
+import com.example.aiagent.data.agent.local.AgentSessionEntity
 
 enum class ToolCardState {
     PENDING,
@@ -91,6 +92,11 @@ sealed interface TimelineItem {
 data class AgentUiState(
     val sessionId: String? = null,
     val sessionTitle: String = "New Development Session",
+    val workspaceId: String = "default",
+    val workspaceName: String = "Active Project",
+    val workingDirectory: String = "/workspace",
+    val hostWorkspacePath: String = "",
+    val workspaceConversations: List<AgentSessionEntity> = emptyList(),
     val providerName: String = "Configured Provider",
     val modelId: String = "gpt-4o",
     val agentState: AgentState = AgentState.IDLE,
@@ -112,6 +118,7 @@ data class AgentUiState(
 }
 
 sealed interface AgentIntent {
+    data class InitWorkspace(val workspaceId: String? = null, val sessionId: String? = null) : AgentIntent
     data class InputChanged(val text: String) : AgentIntent
     data class SendMessage(val prompt: String) : AgentIntent
     data object StopExecution : AgentIntent
@@ -120,6 +127,9 @@ sealed interface AgentIntent {
     data class ToggleItemExpanded(val itemId: String) : AgentIntent
     data object CreateNewSession : AgentIntent
     data class LoadSession(val sessionId: String) : AgentIntent
+    data class SwitchSession(val sessionId: String) : AgentIntent
+    data class RenameCurrentSession(val newTitle: String) : AgentIntent
+    data class DeleteSession(val sessionId: String) : AgentIntent
     data object DismissError : AgentIntent
     data class SetAutoScroll(val enabled: Boolean) : AgentIntent
 }

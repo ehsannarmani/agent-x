@@ -66,7 +66,12 @@ class RunCommandTool(
         val timeoutSeconds = rootObj["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: context.timeoutSeconds
 
         val profile = context.runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
-        val prootCmd = context.prootManager.buildExecuteCommand(profile, command)
+        val prootCmd = context.prootManager.buildExecuteCommand(
+            profile = profile,
+            commandToRun = command,
+            workspace = context.workspace,
+            workingDirectory = workDir
+        )
 
         val fullCommandList = listOf(prootCmd.executable.absolutePath) + prootCmd.arguments
         Timber.i("Executing agent command in PRoot: $command (timeout: ${timeoutSeconds}s)")
@@ -221,7 +226,7 @@ class ReadFileTool(
         val profile = context.runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
         val rootfsDir = context.filesystemManager.getRootfsDir(profile)
 
-        val targetFile = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory)
+        val targetFile = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory, context.workspace)
         if (!targetFile.exists()) {
             return@withContext ToolExecutionResult.failure("File not found at path: '$rawPath' (resolved: ${targetFile.name})")
         }
@@ -315,7 +320,7 @@ class WriteFileTool(
 
         val profile = context.runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
         val rootfsDir = context.filesystemManager.getRootfsDir(profile)
-        val targetFile = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory)
+        val targetFile = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory, context.workspace)
 
         try {
             targetFile.parentFile?.mkdirs()
@@ -374,7 +379,7 @@ class ListFilesTool(
 
         val profile = context.runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
         val rootfsDir = context.filesystemManager.getRootfsDir(profile)
-        val targetDir = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory)
+        val targetDir = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory, context.workspace)
 
         if (!targetDir.exists()) {
             return@withContext ToolExecutionResult.failure("Directory not found: '$rawPath'")
@@ -466,7 +471,7 @@ class SearchFilesTool(
 
         val profile = context.runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
         val rootfsDir = context.filesystemManager.getRootfsDir(profile)
-        val targetDir = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory)
+        val targetDir = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory, context.workspace)
 
         if (!targetDir.exists() || !targetDir.isDirectory) {
             return@withContext ToolExecutionResult.failure("Search path does not exist or is not a directory: '$rawPath'")
@@ -519,15 +524,26 @@ class SearchFilesTool(
 }
 
 /**
- * Resolves a guest path (e.g. "/root/hello.txt" or "hello.txt") to its real location inside rootfs.
+ * Resolves a guest path (e.g. "/workspace/main.py" or "main.py") to its real location.
+ * When pointing to /workspace and an active workspace is present, maps directly to hostPath.
  */
-private fun resolveGuestFile(rootfsDir: File, guestPath: String, currentWorkingDir: String): File {
+private fun resolveGuestFile(
+    rootfsDir: File,
+    guestPath: String,
+    currentWorkingDir: String,
+    workspace: com.example.aiagent.domain.workspace.model.Workspace? = null
+): File {
     val normalizedGuest = guestPath.replace('\\', '/')
     val effectiveGuest = if (normalizedGuest.startsWith("/")) {
         normalizedGuest
     } else {
         val cwd = if (currentWorkingDir.endsWith("/")) currentWorkingDir else "$currentWorkingDir/"
         cwd + normalizedGuest
+    }
+
+    if (workspace != null && (effectiveGuest == "/workspace" || effectiveGuest.startsWith("/workspace/"))) {
+        val relative = effectiveGuest.removePrefix("/workspace").trimStart('/')
+        return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
     }
 
     val trimmedRelative = effectiveGuest.trimStart('/')

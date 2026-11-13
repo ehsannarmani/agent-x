@@ -9,6 +9,8 @@ import com.example.aiagent.domain.agent.repository.AgentSessionRepository
 import com.example.aiagent.domain.provider.model.ProviderConfig
 import com.example.aiagent.domain.provider.repository.ModelRepository
 import com.example.aiagent.domain.provider.repository.ProviderRepository
+import com.example.aiagent.domain.workspace.model.Workspace
+import com.example.aiagent.domain.workspace.repository.WorkspaceRepository
 import com.example.aiagent.presentation.agent.model.AgentEffect
 import com.example.aiagent.presentation.agent.model.AgentIntent
 import com.example.aiagent.presentation.agent.model.AgentUiState
@@ -27,22 +29,64 @@ import java.util.UUID
 class AgentViewModel(
     private val agentEngine: AgentEngine,
     private val sessionRepository: AgentSessionRepository,
+    private val workspaceRepository: WorkspaceRepository,
     private val providerRepository: ProviderRepository,
     private val modelRepository: ModelRepository,
     private val json: Json
 ) : BaseViewModel<AgentUiState, AgentIntent, AgentEffect>(AgentUiState()) {
 
     private var activeConfig: ProviderConfig? = null
+    private var activeWorkspace: Workspace? = null
     private var eventsJob: Job? = null
     private var streamingTextJob: Job? = null
+    private var sessionsJob: Job? = null
 
     init {
         loadActiveProviderAndModel()
+        loadActiveWorkspace()
         observeEngineState()
         observeEngineEvents()
         observeStreamingText()
         observeContextUsage()
         observePendingApproval()
+    }
+
+    private fun loadActiveWorkspace(workspaceId: String? = null, initialSessionId: String? = null) {
+        viewModelScope.launch {
+            val ws = if (!workspaceId.isNullOrBlank()) {
+                workspaceRepository.getWorkspaceById(workspaceId)
+            } else {
+                workspaceRepository.getActiveWorkspace()
+            } ?: workspaceRepository.ensureDefaultWorkspace()
+
+            activeWorkspace = ws
+            workspaceRepository.setActiveWorkspace(ws.id)
+
+            updateState {
+                copy(
+                    workspaceId = ws.id,
+                    workspaceName = ws.name,
+                    hostWorkspacePath = ws.hostPath,
+                    workingDirectory = ws.guestPath
+                )
+            }
+
+            observeWorkspaceConversations(ws.id, initialSessionId)
+        }
+    }
+
+    private fun observeWorkspaceConversations(wsId: String, initialSessionId: String?) {
+        sessionsJob?.cancel()
+        sessionsJob = viewModelScope.launch {
+            sessionRepository.getSessionsForWorkspace(wsId).collectLatest { sessions ->
+                updateState { copy(workspaceConversations = sessions) }
+                if (initialSessionId != null && currentState.sessionId != initialSessionId) {
+                    loadExistingSession(initialSessionId)
+                } else if (currentState.sessionId == null && sessions.isNotEmpty()) {
+                    loadExistingSession(sessions.first().id)
+                }
+            }
+        }
     }
 
     private fun loadActiveProviderAndModel() {
@@ -115,6 +159,10 @@ class AgentViewModel(
 
     override fun handleIntent(intent: AgentIntent) {
         when (intent) {
+            is AgentIntent.InitWorkspace -> {
+                loadActiveWorkspace(intent.workspaceId, intent.sessionId)
+            }
+
             is AgentIntent.InputChanged -> {
                 updateState { copy(inputPrompt = intent.text) }
             }
@@ -149,6 +197,29 @@ class AgentViewModel(
                 loadExistingSession(intent.sessionId)
             }
 
+            is AgentIntent.SwitchSession -> {
+                loadExistingSession(intent.sessionId)
+            }
+
+            is AgentIntent.RenameCurrentSession -> {
+                val curId = currentState.sessionId
+                if (curId != null && intent.newTitle.isNotBlank()) {
+                    viewModelScope.launch {
+                        sessionRepository.renameSession(curId, intent.newTitle.trim())
+                        updateState { copy(sessionTitle = intent.newTitle.trim()) }
+                    }
+                }
+            }
+
+            is AgentIntent.DeleteSession -> {
+                viewModelScope.launch {
+                    sessionRepository.deleteSession(intent.sessionId)
+                    if (currentState.sessionId == intent.sessionId) {
+                        createNewSession()
+                    }
+                }
+            }
+
             is AgentIntent.DismissError -> {
                 updateState { copy(error = null) }
             }
@@ -173,9 +244,11 @@ class AgentViewModel(
             updateState { copy(sessionId = newId, sessionTitle = trimmed.take(30)) }
             viewModelScope.launch {
                 sessionRepository.createSession(
+                    workspaceId = currentState.workspaceId,
                     providerId = config.id,
                     modelId = currentState.modelId,
-                    title = trimmed.take(40)
+                    title = trimmed.take(40),
+                    workingDirectory = currentState.workingDirectory
                 )
             }
         }
@@ -198,7 +271,8 @@ class AgentViewModel(
             sessionId = currentSessionId,
             userPrompt = trimmed,
             config = config,
-            modelId = currentState.modelId
+            modelId = currentState.modelId,
+            workspace = activeWorkspace
         )
     }
 
@@ -458,7 +532,7 @@ class AgentViewModel(
         updateState {
             copy(
                 sessionId = newSessionId,
-                sessionTitle = "New Development Session",
+                sessionTitle = "New Conversation",
                 timelineItems = emptyList(),
                 currentIteration = 0,
                 error = null
@@ -468,9 +542,11 @@ class AgentViewModel(
         if (config != null) {
             viewModelScope.launch {
                 sessionRepository.createSession(
+                    workspaceId = currentState.workspaceId,
                     providerId = config.id,
                     modelId = currentState.modelId,
-                    title = "New Development Session"
+                    title = "New Conversation",
+                    workingDirectory = currentState.workingDirectory
                 )
             }
         }
@@ -510,6 +586,7 @@ class AgentViewModel(
                 copy(
                     sessionId = sessionId,
                     sessionTitle = session.title,
+                    workingDirectory = session.currentWorkingDirectory,
                     timelineItems = items
                 )
             }

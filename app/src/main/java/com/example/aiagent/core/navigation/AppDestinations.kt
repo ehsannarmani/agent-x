@@ -16,8 +16,22 @@ sealed interface AppRoute {
     data object DesignCatalog : AppRoute
 
     @Serializable
-    data object Terminal : AppRoute
+    data class Terminal(
+        val workspaceId: String? = null,
+        val workingDirectory: String? = null
+    ) : AppRoute
 
     @Serializable
-    data class Agent(val sessionId: String? = null) : AppRoute
+    data class Agent(
+        val workspaceId: String? = null,
+        val sessionId: String? = null
+    ) : AppRoute
+
+    @Serializable
+    data object Workspaces : AppRoute
+
+    @Serializable
+    data class WorkspaceDetail(
+        val workspaceId: String
+    ) : AppRoute
 }

@@ -5,6 +5,7 @@ import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
 import com.example.aiagent.core.linux.proot.ProotManager
 import com.example.aiagent.data.agent.remote.FunctionDefinitionDto
 import com.example.aiagent.data.agent.remote.ToolDefinitionDto
+import com.example.aiagent.domain.workspace.model.Workspace
 import kotlinx.serialization.json.JsonObject
 
 data class ToolDefinition(
@@ -26,11 +27,12 @@ data class ToolDefinition(
 }
 
 data class ToolExecutionContext(
-    val workingDirectory: String = "/root",
+    val workingDirectory: String = "/workspace",
     val timeoutSeconds: Int = 60,
     val runtimeManager: LinuxRuntimeManager,
     val filesystemManager: LinuxFilesystemManager,
-    val prootManager: ProotManager
+    val prootManager: ProotManager,
+    val workspace: Workspace? = null
 )
 
 data class ToolExecutionResult(

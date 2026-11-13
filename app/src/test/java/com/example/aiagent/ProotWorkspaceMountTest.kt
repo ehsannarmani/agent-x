@@ -1,0 +1,120 @@
+package com.example.aiagent
+
+import com.example.aiagent.core.linux.environment.DefaultLinuxEnvironmentManager
+import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
+import com.example.aiagent.core.linux.profile.RuntimeProfile
+import com.example.aiagent.core.linux.proot.DefaultProotManager
+import com.example.aiagent.core.workspace.StoragePermissionManager
+import com.example.aiagent.domain.workspace.model.Workspace
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+class ProotWorkspaceMountTest {
+
+    private val filesystemManager = mockk<LinuxFilesystemManager>()
+    private val environmentManager = DefaultLinuxEnvironmentManager()
+    private val storagePermissionManager = mockk<StoragePermissionManager>()
+    private lateinit var prootManager: DefaultProotManager
+
+    private val mockBase = File("build/tmp/test_linux").apply { mkdirs() }
+    private val mockRootfs = File(mockBase, "distributions/debian-arm64/rootfs").apply { mkdirs() }
+    private val mockProot = File(mockBase, "runtime/proot").apply { parentFile?.mkdirs(); if (!exists()) createNewFile() }
+    private val mockTemp = File(mockBase, "tmp").apply { mkdirs() }
+    private val mockSharedRoot = File("build/tmp/test_shared").apply { mkdirs() }
+    private val mockHostWorkspace = File(mockSharedRoot, "Projects/myapp").apply { mkdirs() }
+
+    @Before
+    fun setUp() {
+        every { filesystemManager.getRootfsDir(any()) } returns mockRootfs
+        every { filesystemManager.getProotBinaryFile(any()) } returns mockProot
+        every { filesystemManager.getTempDir() } returns mockTemp
+        every { filesystemManager.getRuntimeBinDir() } returns File(mockBase, "runtime")
+        every { storagePermissionManager.getSharedStorageRoot() } returns mockSharedRoot
+        every { storagePermissionManager.hasAllFilesAccess() } returns true
+
+        prootManager = DefaultProotManager(
+            filesystemManager = filesystemManager,
+            environmentManager = environmentManager,
+            storagePermissionManager = storagePermissionManager
+        )
+    }
+
+    @Test
+    fun buildProotCommand_bindsWorkspaceAndSharedStorageDirectly() {
+        val workspace = Workspace(
+            id = "ws_test",
+            name = "My App",
+            hostPath = mockHostWorkspace.absolutePath,
+            guestPath = "/workspace"
+        )
+
+        val cmd = prootManager.buildInteractiveShellCommand(
+            profile = RuntimeProfile.DEBIAN_ARM64,
+            workspace = workspace
+        )
+
+        val args = cmd.arguments
+
+        // Check workspace bind mount
+        val expectedWsBind = "${mockHostWorkspace.absolutePath}:/workspace"
+        val bIndex = args.indexOf(expectedWsBind)
+        assertTrue("Missing workspace bind mount $expectedWsBind", bIndex != -1 && args[bIndex - 1] == "-b")
+
+        // Check shared storage bind mount
+        val expectedSharedBind = "${mockSharedRoot.absolutePath}:/storage/shared"
+        val sIndex = args.indexOf(expectedSharedBind)
+        assertTrue("Missing shared storage bind mount $expectedSharedBind", sIndex != -1 && args[sIndex - 1] == "-b")
+
+        // Check working directory set to guestPath
+        val wIndex = args.indexOf("-w")
+        assertTrue("-w flag missing", wIndex != -1)
+        assertEquals("/workspace", args[wIndex + 1])
+    }
+
+    @Test
+    fun buildExecuteCommand_usesExplicitWorkingDirectoryInsideWorkspace() {
+        val workspace = Workspace(
+            id = "ws_test",
+            name = "My App",
+            hostPath = mockHostWorkspace.absolutePath,
+            guestPath = "/workspace"
+        )
+
+        val cmd = prootManager.buildExecuteCommand(
+            profile = RuntimeProfile.DEBIAN_ARM64,
+            commandToRun = "npm run build",
+            workspace = workspace,
+            workingDirectory = "/workspace/client"
+        )
+
+        val args = cmd.arguments
+
+        // Check custom working directory
+        val wIndex = args.indexOf("-w")
+        assertTrue("-w flag missing", wIndex != -1)
+        assertEquals("/workspace/client", args[wIndex + 1])
+
+        // Check command
+        val cIndex = args.indexOf("-c")
+        assertTrue("-c flag missing", cIndex != -1)
+        assertEquals("npm run build", args[cIndex + 1])
+    }
+
+    @Test
+    fun buildCommand_withoutWorkspace_defaultsToRoot() {
+        val cmd = prootManager.buildInteractiveShellCommand(
+            profile = RuntimeProfile.DEBIAN_ARM64,
+            workspace = null
+        )
+
+        val args = cmd.arguments
+        val wIndex = args.indexOf("-w")
+        assertTrue("-w flag missing", wIndex != -1)
+        assertEquals("/root", args[wIndex + 1])
+    }
+}

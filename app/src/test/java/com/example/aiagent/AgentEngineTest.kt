@@ -78,7 +78,7 @@ class AgentEngineTest {
 
     @Before
     fun setUp() {
-        every { systemPromptBuilder.buildSystemPrompt(any(), any(), any()) } returns "System Instructions"
+        every { systemPromptBuilder.buildSystemPrompt(any(), any(), any(), any()) } returns "System Instructions"
         coEvery { sessionRepository.getMessagesForSessionSync(any()) } returns emptyList()
 
         agentEngine = DefaultAgentEngine(

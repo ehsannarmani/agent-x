@@ -18,6 +18,9 @@ import com.example.aiagent.data.agent.remote.LLMClient
 import com.example.aiagent.data.agent.remote.LLMStreamEvent
 import com.example.aiagent.domain.agent.repository.AgentSessionRepository
 import com.example.aiagent.domain.provider.model.ProviderConfig
+import com.example.aiagent.domain.workspace.model.Workspace
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +47,8 @@ interface AgentEngine {
         sessionId: String,
         userPrompt: String,
         config: ProviderConfig,
-        modelId: String
+        modelId: String,
+        workspace: Workspace? = null
     ): Job
 
     fun approvePendingAction(toolCallId: String)
@@ -86,17 +90,17 @@ class DefaultAgentEngine(
     override val pendingApproval: StateFlow<PendingApproval?> = _pendingApproval.asStateFlow()
 
     private var approvalDeferred: CompletableDeferred<Boolean>? = null
-    private var activeWorkingDirectory = "/root"
 
     override fun startTask(
         sessionId: String,
         userPrompt: String,
         config: ProviderConfig,
-        modelId: String
+        modelId: String,
+        workspace: Workspace?
     ): Job {
         activeJob?.cancel()
         val job = scope.launch {
-            runAgentLoop(sessionId, userPrompt, config, modelId)
+            runAgentLoop(sessionId, userPrompt, config, modelId, workspace)
         }
         activeJob = job
         return job
@@ -133,11 +137,16 @@ class DefaultAgentEngine(
         sessionId: String,
         userPrompt: String,
         config: ProviderConfig,
-        modelId: String
+        modelId: String,
+        workspace: Workspace? = null
     ) {
         _state.value = AgentState.PREPARING_REQUEST
         _activeStreamingText.value = ""
         emitEvent(AgentEvent.AgentStarted(sessionId, userPrompt))
+
+        val session = sessionRepository.getSessionById(sessionId)
+        var currentWorkDir = session?.currentWorkingDirectory
+            ?: (workspace?.guestPath ?: "/workspace")
 
         val capabilities = modelCapabilityRegistry.resolveCapabilities(modelId)
         val activeProfile = runtimeManager.getActiveProfile()
@@ -148,7 +157,8 @@ class DefaultAgentEngine(
             val systemPrompt = systemPromptBuilder.buildSystemPrompt(
                 profile = activeProfile,
                 architectureDetector = architectureDetector,
-                workingDirectory = activeWorkingDirectory
+                workingDirectory = currentWorkDir,
+                workspace = workspace
             )
             val systemMessage = ChatMessageDto(role = "system", content = systemPrompt)
             history.add(0, systemMessage)
@@ -317,7 +327,8 @@ class DefaultAgentEngine(
                         val toolInstance = toolRegistry.getTool(fnName)
                         val toolResult = if (toolInstance != null) {
                             val executionContext = ToolExecutionContext(
-                                workingDirectory = activeWorkingDirectory,
+                                workingDirectory = currentWorkDir,
+                                workspace = workspace,
                                 timeoutSeconds = 90,
                                 runtimeManager = runtimeManager,
                                 filesystemManager = filesystemManager,
@@ -326,6 +337,18 @@ class DefaultAgentEngine(
                             toolInstance.execute(fnArgs, executionContext)
                         } else {
                             com.example.aiagent.core.agent.tool.ToolExecutionResult.failure("Tool '$fnName' not found in registry.")
+                        }
+
+                        if (toolResult.success && fnName == "run_command") {
+                            try {
+                                val rootObj = kotlinx.serialization.json.Json.parseToJsonElement(fnArgs).jsonObject
+                                val specifiedDir: String? = rootObj["working_directory"]?.jsonPrimitive?.content
+                                if (!specifiedDir.isNullOrBlank() && specifiedDir != currentWorkDir) {
+                                    currentWorkDir = specifiedDir
+                                    sessionRepository.updateSessionWorkingDirectory(sessionId, currentWorkDir)
+                                }
+                            } catch (_: Exception) {
+                            }
                         }
 
                         _state.value = AgentState.PROCESSING_TOOL_RESULT

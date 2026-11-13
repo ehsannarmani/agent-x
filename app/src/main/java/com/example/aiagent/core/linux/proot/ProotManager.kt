@@ -3,6 +3,9 @@ package com.example.aiagent.core.linux.proot
 import com.example.aiagent.core.linux.environment.LinuxEnvironmentManager
 import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
 import com.example.aiagent.core.linux.profile.RuntimeProfile
+import com.example.aiagent.core.workspace.StoragePermissionManager
+import com.example.aiagent.domain.workspace.model.Workspace
+import timber.log.Timber
 import java.io.File
 
 data class ProotCommand(
@@ -13,34 +16,69 @@ data class ProotCommand(
 )
 
 interface ProotManager {
-    fun buildInteractiveShellCommand(profile: RuntimeProfile): ProotCommand
-    fun buildExecuteCommand(profile: RuntimeProfile, commandToRun: String): ProotCommand
+    fun buildInteractiveShellCommand(
+        profile: RuntimeProfile,
+        workspace: Workspace? = null,
+        workingDirectory: String? = null
+    ): ProotCommand
+
+    fun buildExecuteCommand(
+        profile: RuntimeProfile,
+        commandToRun: String,
+        workspace: Workspace? = null,
+        workingDirectory: String? = null
+    ): ProotCommand
 }
 
 class DefaultProotManager(
     private val filesystemManager: LinuxFilesystemManager,
-    private val environmentManager: LinuxEnvironmentManager
+    private val environmentManager: LinuxEnvironmentManager,
+    private val storagePermissionManager: StoragePermissionManager? = null
 ) : ProotManager {
 
-    override fun buildInteractiveShellCommand(profile: RuntimeProfile): ProotCommand {
+    override fun buildInteractiveShellCommand(
+        profile: RuntimeProfile,
+        workspace: Workspace?,
+        workingDirectory: String?
+    ): ProotCommand {
         val defaultShell = environmentManager.getDefaultShell(profile)
-        return buildProotCommand(profile, listOf(defaultShell, "-l"))
+        return buildProotCommand(
+            profile = profile,
+            targetCommandAndArgs = listOf(defaultShell, "-l"),
+            workspace = workspace,
+            workingDirectory = workingDirectory
+        )
     }
 
-    override fun buildExecuteCommand(profile: RuntimeProfile, commandToRun: String): ProotCommand {
+    override fun buildExecuteCommand(
+        profile: RuntimeProfile,
+        commandToRun: String,
+        workspace: Workspace?,
+        workingDirectory: String?
+    ): ProotCommand {
         val defaultShell = environmentManager.getDefaultShell(profile)
-        return buildProotCommand(profile, listOf(defaultShell, "-c", commandToRun))
+        return buildProotCommand(
+            profile = profile,
+            targetCommandAndArgs = listOf(defaultShell, "-c", commandToRun),
+            workspace = workspace,
+            workingDirectory = workingDirectory
+        )
     }
 
     private fun buildProotCommand(
         profile: RuntimeProfile,
-        targetCommandAndArgs: List<String>
+        targetCommandAndArgs: List<String>,
+        workspace: Workspace? = null,
+        workingDirectory: String? = null
     ): ProotCommand {
         val prootBinary = filesystemManager.getProotBinaryFile(profile)
         val rootfsDir = filesystemManager.getRootfsDir(profile)
         val tempDir = filesystemManager.getTempDir()
         val shmDir = File(tempDir, "shm").apply { mkdirs() }
-        val guestWorkDir = environmentManager.getDefaultWorkingDirectory(profile)
+
+        val guestWorkDir = workingDirectory
+            ?: workspace?.guestPath
+            ?: environmentManager.getDefaultWorkingDirectory(profile)
 
         val args = mutableListOf<String>()
 
@@ -70,7 +108,27 @@ class DefaultProotManager(
         args.add("-b")
         args.add("${shmDir.absolutePath}:/dev/shm")
 
-        // 6. Append target command and arguments
+        // 7. Dynamic Shared Storage Bind Mount (/storage/shared)
+        if (storagePermissionManager?.hasAllFilesAccess() == true) {
+            val sharedRoot = storagePermissionManager.getSharedStorageRoot()
+            if (sharedRoot.exists() && sharedRoot.canRead()) {
+                val guestSharedMount = File(rootfsDir, "storage/shared").apply { mkdirs() }
+                args.add("-b")
+                args.add("${sharedRoot.absolutePath}:/storage/shared")
+                Timber.d("Mounted host shared storage: ${sharedRoot.absolutePath} -> /storage/shared")
+            }
+        }
+
+        // 8. Active Workspace Bind Mount (/workspace)
+        if (workspace != null) {
+            val hostWorkspaceDir = File(workspace.hostPath).apply { mkdirs() }
+            val guestWorkspaceMount = File(rootfsDir, "workspace").apply { mkdirs() }
+            args.add("-b")
+            args.add("${hostWorkspaceDir.absolutePath}:${workspace.guestPath}")
+            Timber.d("Mounted workspace: ${hostWorkspaceDir.absolutePath} -> ${workspace.guestPath}")
+        }
+
+        // 9. Append target command and arguments
         args.addAll(targetCommandAndArgs)
 
         val env = environmentManager.buildEnvironmentVariables(profile, tempDir).toMutableMap()

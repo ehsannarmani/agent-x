@@ -25,7 +25,12 @@ import com.example.aiagent.data.agent.remote.LLMClient
 import com.example.aiagent.data.agent.remote.OkHttpLLMClient
 import com.example.aiagent.domain.agent.repository.AgentSessionRepository
 import com.example.aiagent.domain.agent.repository.AgentSessionRepositoryImpl
+import com.example.aiagent.core.workspace.DefaultStoragePermissionManager
+import com.example.aiagent.core.workspace.StoragePermissionManager
+import com.example.aiagent.data.workspace.repository.WorkspaceRepositoryImpl
+import com.example.aiagent.domain.workspace.repository.WorkspaceRepository
 import com.example.aiagent.presentation.agent.viewmodel.AgentViewModel
+import com.example.aiagent.presentation.workspace.viewmodel.WorkspaceViewModel
 import com.example.aiagent.data.provider.impl.CustomOpenAiProvider
 import com.example.aiagent.data.provider.local.ModelRepositoryImpl
 import com.example.aiagent.data.provider.local.OnboardingRepositoryImpl
@@ -169,12 +174,21 @@ val appModule = module {
         )
     }
 
+    // Storage Permission & Workspace Infrastructure
+    single<StoragePermissionManager> { DefaultStoragePermissionManager(androidContext()) }
+
     // Linux Runtime Infrastructure
     single<LinuxArchitectureDetector> { DefaultLinuxArchitectureDetector() }
     single<RuntimeProfileRegistry> { DefaultRuntimeProfileRegistry() }
     single<LinuxFilesystemManager> { DefaultLinuxFilesystemManager(androidContext()) }
     single<LinuxEnvironmentManager> { DefaultLinuxEnvironmentManager() }
-    single<ProotManager> { DefaultProotManager(get(), get()) }
+    single<ProotManager> {
+        DefaultProotManager(
+            filesystemManager = get(),
+            environmentManager = get(),
+            storagePermissionManager = get()
+        )
+    }
     single<PtyBridge> { DefaultPtyBridge() }
     single<TerminalSessionManager> { DefaultTerminalSessionManager(get(), get()) }
     single<LinuxBootstrapManager> { DefaultLinuxBootstrapManager(get(), get(), get(), get()) }
@@ -182,7 +196,8 @@ val appModule = module {
 
     viewModel {
         TerminalViewModel(
-            runtimeManager = get()
+            runtimeManager = get(),
+            workspaceRepository = get()
         )
     }
 
@@ -199,6 +214,22 @@ val appModule = module {
         AgentSessionRepositoryImpl(
             agentDao = get(),
             json = get()
+        )
+    }
+    single<WorkspaceRepository> {
+        WorkspaceRepositoryImpl(
+            agentDao = get(),
+            storagePermissionManager = get()
+        )
+    }
+
+    viewModel {
+        WorkspaceViewModel(
+            workspaceRepository = get(),
+            sessionRepository = get(),
+            storagePermissionManager = get(),
+            providerRepository = get(),
+            modelRepository = get()
         )
     }
 
@@ -258,6 +289,7 @@ val appModule = module {
         AgentViewModel(
             agentEngine = get(),
             sessionRepository = get(),
+            workspaceRepository = get(),
             providerRepository = get(),
             modelRepository = get(),
             json = get()

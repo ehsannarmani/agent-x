@@ -12,9 +12,37 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AgentDao {
 
-    // --- Sessions ---
+    // --- Workspaces ---
+    @Query("SELECT * FROM workspaces ORDER BY lastOpenedAt DESC")
+    fun getAllWorkspaces(): Flow<List<WorkspaceEntity>>
+
+    @Query("SELECT * FROM workspaces WHERE id = :id LIMIT 1")
+    suspend fun getWorkspaceById(id: String): WorkspaceEntity?
+
+    @Query("SELECT * FROM workspaces ORDER BY lastOpenedAt DESC LIMIT 1")
+    suspend fun getMostRecentWorkspace(): WorkspaceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdateWorkspace(workspace: WorkspaceEntity)
+
+    @Query("UPDATE workspaces SET lastOpenedAt = :timestamp WHERE id = :id")
+    suspend fun updateWorkspaceLastOpened(id: String, timestamp: Long)
+
+    @Query("UPDATE workspaces SET name = :newName WHERE id = :id")
+    suspend fun renameWorkspace(id: String, newName: String)
+
+    @Query("DELETE FROM workspaces WHERE id = :id")
+    suspend fun deleteWorkspace(id: String)
+
+    // --- Sessions / Conversations ---
     @Query("SELECT * FROM agent_sessions ORDER BY updatedAt DESC")
     fun getAllSessions(): Flow<List<AgentSessionEntity>>
+
+    @Query("SELECT * FROM agent_sessions WHERE workspaceId = :workspaceId ORDER BY updatedAt DESC")
+    fun getSessionsForWorkspace(workspaceId: String): Flow<List<AgentSessionEntity>>
+
+    @Query("SELECT * FROM agent_sessions WHERE workspaceId = :workspaceId ORDER BY updatedAt DESC")
+    suspend fun getSessionsForWorkspaceSync(workspaceId: String): List<AgentSessionEntity>
 
     @Query("SELECT * FROM agent_sessions WHERE id = :sessionId LIMIT 1")
     suspend fun getSessionById(sessionId: String): AgentSessionEntity?
@@ -22,8 +50,17 @@ interface AgentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateSession(session: AgentSessionEntity)
 
+    @Query("UPDATE agent_sessions SET title = :newTitle, updatedAt = :timestamp WHERE id = :sessionId")
+    suspend fun updateSessionTitle(sessionId: String, newTitle: String, timestamp: Long = System.currentTimeMillis())
+
+    @Query("UPDATE agent_sessions SET currentWorkingDirectory = :workingDir, updatedAt = :timestamp WHERE id = :sessionId")
+    suspend fun updateSessionWorkingDirectory(sessionId: String, workingDir: String, timestamp: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM agent_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)
+
+    @Query("DELETE FROM agent_sessions WHERE workspaceId = :workspaceId")
+    suspend fun deleteSessionsForWorkspace(workspaceId: String)
 
     // --- Messages ---
     @Query("SELECT * FROM agent_messages WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
@@ -63,11 +100,12 @@ interface AgentDao {
 
 @Database(
     entities = [
+        WorkspaceEntity::class,
         AgentSessionEntity::class,
         AgentMessageEntity::class,
         AgentEventEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

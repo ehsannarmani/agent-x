@@ -3,6 +3,7 @@ package com.example.aiagent.core.linux.terminal
 import com.example.aiagent.core.linux.profile.RuntimeProfile
 import com.example.aiagent.core.linux.proot.ProotManager
 import com.example.aiagent.core.linux.terminal.pty.PtyBridge
+import com.example.aiagent.domain.workspace.model.Workspace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,7 +11,11 @@ import timber.log.Timber
 
 interface TerminalSessionManager {
     val activeSession: StateFlow<TerminalSession?>
-    fun startSession(profile: RuntimeProfile): TerminalSession
+    fun startSession(
+        profile: RuntimeProfile,
+        workspace: Workspace? = null,
+        workingDirectory: String? = null
+    ): TerminalSession
     fun getActiveSession(): TerminalSession?
     fun closeSession()
 }
@@ -25,10 +30,18 @@ class DefaultTerminalSessionManager(
     override val activeSession: StateFlow<TerminalSession?> = _activeSession.asStateFlow()
 
     @Synchronized
-    override fun startSession(profile: RuntimeProfile): TerminalSession {
+    override fun startSession(
+        profile: RuntimeProfile,
+        workspace: Workspace?,
+        workingDirectory: String?
+    ): TerminalSession {
         closeSession()
 
-        val prootCmd = prootManager.buildInteractiveShellCommand(profile)
+        val prootCmd = prootManager.buildInteractiveShellCommand(
+            profile = profile,
+            workspace = workspace,
+            workingDirectory = workingDirectory
+        )
         Timber.i("Spawning Linux shell session: ${prootCmd.executable.absolutePath} ${prootCmd.arguments.joinToString(" ")}")
 
         // Ensure runtime binaries have executable permissions before spawning
@@ -70,8 +83,13 @@ class DefaultTerminalSessionManager(
     override fun closeSession() {
         val current = _activeSession.value
         if (current != null) {
-            current.close()
-            _activeSession.value = null
+            try {
+                current.close()
+            } catch (e: Exception) {
+                Timber.w(e, "Error closing terminal session")
+            } finally {
+                _activeSession.value = null
+            }
         }
     }
 }

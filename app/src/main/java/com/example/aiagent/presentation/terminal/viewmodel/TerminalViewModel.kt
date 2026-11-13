@@ -5,6 +5,7 @@ import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
 import com.example.aiagent.core.linux.manager.RuntimeState
 import com.example.aiagent.core.linux.terminal.TerminalKey
 import com.example.aiagent.core.linux.terminal.TerminalSession
+import com.example.aiagent.domain.workspace.repository.WorkspaceRepository
 import com.example.aiagent.presentation.common.BaseViewModel
 import com.example.aiagent.presentation.terminal.model.TerminalEffect
 import com.example.aiagent.presentation.terminal.model.TerminalIntent
@@ -14,7 +15,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class TerminalViewModel(
-    private val runtimeManager: LinuxRuntimeManager
+    private val runtimeManager: LinuxRuntimeManager,
+    private val workspaceRepository: WorkspaceRepository? = null
 ) : BaseViewModel<TerminalUiState, TerminalIntent, TerminalEffect>(TerminalUiState()) {
 
     private var sessionObserveJob: Job? = null
@@ -140,7 +142,13 @@ class TerminalViewModel(
     }
 
     private fun launchSession(): TerminalSession {
-        return runtimeManager.launchTerminalSession()
+        val ws = kotlinx.coroutines.runBlocking {
+            runCatching { workspaceRepository?.getActiveWorkspace() }.getOrNull()
+        }
+        return runtimeManager.launchTerminalSession(
+            workspace = ws,
+            workingDirectory = ws?.guestPath ?: "/workspace"
+        )
     }
 
     override fun onCleared() {

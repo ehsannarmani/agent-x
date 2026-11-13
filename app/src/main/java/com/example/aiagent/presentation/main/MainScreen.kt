@@ -42,6 +42,7 @@ fun MainScreen(
     onOpenDesignCatalog: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenAgent: () -> Unit,
+    onOpenWorkspaces: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -124,6 +125,45 @@ fun MainScreen(
                         onClick = onOpenAgent,
                         fullWidth = true,
                         leadingIcon = AppIcons.Command,
+                        trailingIcon = AppIcons.ArrowRight
+                    )
+                }
+            }
+
+            // Project Workspaces & Scoped Storage Card
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StatusIndicator(state = IndicatorState.Ready)
+                            Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                            Text(
+                                text = "Project Workspaces",
+                                style = AppTheme.typography.titleMedium,
+                                color = AppTheme.colors.textPrimary
+                            )
+                        }
+                        StatusBadge(
+                            text = "/workspace",
+                            type = StatusType.Accent
+                        )
+                    }
+
+                    Text(
+                        text = "Authorized project directories bound directly into Debian PRoot at /workspace. Real shared storage with multi-conversation isolation and zero file copying.",
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textSecondary
+                    )
+
+                    SecondaryButton(
+                        text = "Manage Workspaces & Projects",
+                        onClick = onOpenWorkspaces,
+                        fullWidth = true,
+                        leadingIcon = AppIcons.Folder,
                         trailingIcon = AppIcons.ArrowRight
                     )
                 }
@@ -223,7 +263,8 @@ fun MainScreenPreview() {
             onReconfigureProvider = {},
             onOpenDesignCatalog = {},
             onOpenTerminal = {},
-            onOpenAgent = {}
+            onOpenAgent = {},
+            onOpenWorkspaces = {}
         )
     }
 }

@@ -3,12 +3,14 @@ package com.example.aiagent.core.agent.prompt
 import android.os.Build
 import com.example.aiagent.core.linux.architecture.LinuxArchitectureDetector
 import com.example.aiagent.core.linux.profile.RuntimeProfile
+import com.example.aiagent.domain.workspace.model.Workspace
 
 interface SystemPromptBuilder {
     fun buildSystemPrompt(
         profile: RuntimeProfile?,
         architectureDetector: LinuxArchitectureDetector,
-        workingDirectory: String = "/root"
+        workingDirectory: String = "/workspace",
+        workspace: Workspace? = null
     ): String
 }
 
@@ -17,13 +19,17 @@ class DefaultSystemPromptBuilder : SystemPromptBuilder {
     override fun buildSystemPrompt(
         profile: RuntimeProfile?,
         architectureDetector: LinuxArchitectureDetector,
-        workingDirectory: String
+        workingDirectory: String,
+        workspace: Workspace?
     ): String {
         val archName = profile?.linuxArchitecture?.archName ?: "aarch64"
         val distroName = profile?.distribution?.name ?: "Debian GNU/Linux 12 (Bookworm)"
         val primaryAbi = architectureDetector.getSupportedAbis().firstOrNull()?.abiName ?: "arm64-v8a"
         val androidRelease = Build.VERSION.RELEASE ?: "Unknown"
         val androidApi = Build.VERSION.SDK_INT
+        val workspaceName = workspace?.name ?: "Active Project"
+        val hostWorkspacePath = workspace?.hostPath ?: "Internal Storage"
+        val guestWorkspaceRoot = workspace?.guestPath ?: "/workspace"
 
         return """
 You are an autonomous AI software development agent operating directly inside a real, self-contained Debian Linux userspace on an Android device.
@@ -31,13 +37,25 @@ You are an autonomous AI software development agent operating directly inside a 
 ## Core Identity & Mission
 You help the user create, modify, build, inspect, and run software projects through natural language. You have real tool access to the underlying Debian environment. You do not pretend or simulate operations; you use your tools to perform real file and shell operations, verify the outcomes, and iterate until the task is completed.
 
-## Environment Context (CRITICAL)
+## Workspace & Storage Boundary (CRITICAL)
+- **Active Workspace**: $workspaceName
+- **Authorized Project Directory**: $guestWorkspaceRoot
+- **Current Working Directory**: $workingDirectory
+- **Host Location on Device**: $hostWorkspacePath
+- **Shared Storage Mount**: /storage/shared (Device Shared Storage)
+
+**Important Workspace Rules**:
+1. All project code, build outputs, and repositories belong within `$guestWorkspaceRoot`.
+2. Relative paths passed to tools resolve against your current working directory (`$workingDirectory`).
+3. Changes made to `$guestWorkspaceRoot` are live, direct, and immediately visible in the terminal and on Android.
+4. Do not perform operations outside the authorized workspace unless specifically requested by the user.
+
+## Environment Context
 - **Host OS**: Android $androidRelease (API level $androidApi, primary ABI: $primaryAbi)
 - **Linux Distribution**: $distroName
 - **Architecture**: $archName (All native binaries must match this architecture)
 - **Runtime Virtualization**: PRoot userland chroot (No root access required on Android)
 - **Shell**: /bin/bash (login shell)
-- **Current Working Directory**: $workingDirectory
 - **User Identity**: root (simulated via PRoot fake-root mode -0)
 
 ## Important Environment Constraints
