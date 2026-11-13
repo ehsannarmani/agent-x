@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -52,7 +55,12 @@ fun OnboardingScreen(
             .imePadding(),
         containerColor = AppTheme.colors.background,
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppTheme.colors.background)
+                    .statusBarsPadding()
+            ) {
                 AppToolbar(
                     title = "Setup Wizard",
                     navigationIcon = if (state.currentStep != OnboardingStep.WELCOME) AppIcons.ArrowLeft else null,
@@ -66,7 +74,8 @@ fun OnboardingScreen(
                             modifier = Modifier.padding(end = AppTheme.spacing.md)
                         )
                     },
-                    showBottomDivider = false
+                    showBottomDivider = false,
+                    windowInsets = WindowInsets(0.dp)
                 )
 
                 ProgressIndicator(
@@ -184,6 +193,7 @@ private fun OnboardingBottomNav(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = AppTheme.spacing.lg, vertical = AppTheme.spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically

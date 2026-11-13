@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.aiagent.core.designsystem.components.buttons.IconButton
 import com.example.aiagent.core.designsystem.components.surfaces.AppDivider
 import com.example.aiagent.core.designsystem.icons.AppIcons
+import com.example.aiagent.core.designsystem.preview.ThemePreviews
 import com.example.aiagent.core.designsystem.theme.AppTheme
 
 @Composable
@@ -39,12 +44,14 @@ fun AppToolbar(
     navigationIconContentDescription: String? = null,
     onNavigationClick: (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit)? = null,
-    showBottomDivider: Boolean = true
+    showBottomDivider: Boolean = true,
+    windowInsets: WindowInsets = WindowInsets.statusBars
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(AppTheme.colors.background)
+            .windowInsetsPadding(windowInsets)
     ) {
         Row(
             modifier = Modifier
@@ -149,7 +156,9 @@ fun BottomSheetContainer(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
         shape = AppTheme.shapes.extraLarge,
         color = backgroundColor,
         border = BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.borderSubtle)
@@ -196,5 +205,24 @@ fun PopupContainer(
             modifier = Modifier.padding(AppTheme.spacing.sm),
             content = content
         )
+    }
+}
+
+@ThemePreviews
+@Composable
+fun NavigationPrimitivesPreview() {
+    AppTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppTheme.colors.background)
+        ) {
+            AppToolbar(
+                title = "Navigation Toolbar",
+                navigationIcon = AppIcons.ArrowLeft,
+                onNavigationClick = {},
+                windowInsets = WindowInsets(0.dp)
+            )
+        }
     }
 }
