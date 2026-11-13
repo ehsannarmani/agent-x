@@ -41,6 +41,7 @@ fun MainScreen(
     onReconfigureProvider: () -> Unit,
     onOpenDesignCatalog: () -> Unit,
     onOpenTerminal: () -> Unit,
+    onOpenAgent: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -117,6 +118,14 @@ fun MainScreen(
                             }
                         }
                     }
+
+                    PrimaryButton(
+                        text = "Launch Autonomous AI Agent",
+                        onClick = onOpenAgent,
+                        fullWidth = true,
+                        leadingIcon = AppIcons.Command,
+                        trailingIcon = AppIcons.ArrowRight
+                    )
                 }
             }
 
@@ -149,7 +158,7 @@ fun MainScreen(
                         color = AppTheme.colors.textSecondary
                     )
 
-                    PrimaryButton(
+                    SecondaryButton(
                         text = "Launch Linux Terminal",
                         onClick = onOpenTerminal,
                         fullWidth = true,
@@ -213,7 +222,8 @@ fun MainScreenPreview() {
             ),
             onReconfigureProvider = {},
             onOpenDesignCatalog = {},
-            onOpenTerminal = {}
+            onOpenTerminal = {},
+            onOpenAgent = {}
         )
     }
 }

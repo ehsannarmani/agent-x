@@ -1,0 +1,518 @@
+package com.example.aiagent.presentation.agent.viewmodel
+
+import androidx.lifecycle.viewModelScope
+import com.example.aiagent.core.agent.engine.AgentEngine
+import com.example.aiagent.core.agent.engine.AgentEvent
+import com.example.aiagent.core.agent.engine.AgentState
+import com.example.aiagent.data.agent.remote.ChatMessageDto
+import com.example.aiagent.domain.agent.repository.AgentSessionRepository
+import com.example.aiagent.domain.provider.model.ProviderConfig
+import com.example.aiagent.domain.provider.repository.ModelRepository
+import com.example.aiagent.domain.provider.repository.ProviderRepository
+import com.example.aiagent.presentation.agent.model.AgentEffect
+import com.example.aiagent.presentation.agent.model.AgentIntent
+import com.example.aiagent.presentation.agent.model.AgentUiState
+import com.example.aiagent.presentation.agent.model.FileOperationType
+import com.example.aiagent.presentation.agent.model.TimelineItem
+import com.example.aiagent.presentation.agent.model.ToolCardState
+import com.example.aiagent.presentation.common.BaseViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.UUID
+
+class AgentViewModel(
+    private val agentEngine: AgentEngine,
+    private val sessionRepository: AgentSessionRepository,
+    private val providerRepository: ProviderRepository,
+    private val modelRepository: ModelRepository,
+    private val json: Json
+) : BaseViewModel<AgentUiState, AgentIntent, AgentEffect>(AgentUiState()) {
+
+    private var activeConfig: ProviderConfig? = null
+    private var eventsJob: Job? = null
+    private var streamingTextJob: Job? = null
+
+    init {
+        loadActiveProviderAndModel()
+        observeEngineState()
+        observeEngineEvents()
+        observeStreamingText()
+        observeContextUsage()
+        observePendingApproval()
+    }
+
+    private fun loadActiveProviderAndModel() {
+        viewModelScope.launch {
+            providerRepository.getActiveProviderConfig().collectLatest { config ->
+                activeConfig = config
+                if (config != null) {
+                    updateState {
+                        copy(providerName = config.name)
+                    }
+                    modelRepository.getConfiguredModels(config.id).collectLatest { models ->
+                        models.firstOrNull()?.let { firstModel ->
+                            updateState { copy(modelId = firstModel.id) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observeEngineState() {
+        viewModelScope.launch {
+            agentEngine.state.collectLatest { engineState ->
+                updateState {
+                    copy(
+                        agentState = engineState,
+                        isInputEnabled = engineState == AgentState.IDLE ||
+                                engineState == AgentState.COMPLETED ||
+                                engineState == AgentState.INTERRUPTED ||
+                                engineState == AgentState.FAILED
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeContextUsage() {
+        viewModelScope.launch {
+            agentEngine.contextUsage.collectLatest { snapshot ->
+                updateState { copy(contextUsage = snapshot) }
+            }
+        }
+    }
+
+    private fun observePendingApproval() {
+        viewModelScope.launch {
+            agentEngine.pendingApproval.collectLatest { approval ->
+                updateState { copy(activeApproval = approval) }
+            }
+        }
+    }
+
+    private fun observeStreamingText() {
+        streamingTextJob = viewModelScope.launch {
+            agentEngine.activeStreamingText.collectLatest { streamingText ->
+                if (streamingText.isNotEmpty()) {
+                    updateActiveAssistantMessage(streamingText, isStreaming = true)
+                }
+            }
+        }
+    }
+
+    private fun observeEngineEvents() {
+        eventsJob = viewModelScope.launch {
+            agentEngine.events.collect { event ->
+                handleAgentEngineEvent(event)
+            }
+        }
+    }
+
+    override fun handleIntent(intent: AgentIntent) {
+        when (intent) {
+            is AgentIntent.InputChanged -> {
+                updateState { copy(inputPrompt = intent.text) }
+            }
+
+            is AgentIntent.SendMessage -> {
+                sendUserPrompt(intent.prompt)
+            }
+
+            is AgentIntent.StopExecution -> {
+                agentEngine.interrupt("Interrupted by user")
+            }
+
+            is AgentIntent.ApproveTool -> {
+                agentEngine.approvePendingAction(intent.callId)
+                updateState { copy(activeApproval = null) }
+            }
+
+            is AgentIntent.RejectTool -> {
+                agentEngine.rejectPendingAction(intent.callId, intent.reason)
+                updateState { copy(activeApproval = null) }
+            }
+
+            is AgentIntent.ToggleItemExpanded -> {
+                toggleItemExpansion(intent.itemId)
+            }
+
+            is AgentIntent.CreateNewSession -> {
+                createNewSession()
+            }
+
+            is AgentIntent.LoadSession -> {
+                loadExistingSession(intent.sessionId)
+            }
+
+            is AgentIntent.DismissError -> {
+                updateState { copy(error = null) }
+            }
+
+            is AgentIntent.SetAutoScroll -> {
+                updateState { copy(isAutoScrollEnabled = intent.enabled) }
+            }
+        }
+    }
+
+    private fun sendUserPrompt(prompt: String) {
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty()) return
+
+        val config = activeConfig
+        if (config == null) {
+            updateState { copy(error = "No active provider configured. Please configure a provider in settings.") }
+            return
+        }
+
+        val currentSessionId = currentState.sessionId ?: UUID.randomUUID().toString().also { newId ->
+            updateState { copy(sessionId = newId, sessionTitle = trimmed.take(30)) }
+            viewModelScope.launch {
+                sessionRepository.createSession(
+                    providerId = config.id,
+                    modelId = currentState.modelId,
+                    title = trimmed.take(40)
+                )
+            }
+        }
+
+        // Add user message to timeline
+        val userItem = TimelineItem.UserMessage(
+            id = UUID.randomUUID().toString(),
+            content = trimmed
+        )
+        updateState {
+            copy(
+                timelineItems = timelineItems + userItem,
+                inputPrompt = ""
+            )
+        }
+        sendEffect(AgentEffect.ScrollToBottom)
+
+        // Launch Agent Loop
+        agentEngine.startTask(
+            sessionId = currentSessionId,
+            userPrompt = trimmed,
+            config = config,
+            modelId = currentState.modelId
+        )
+    }
+
+    private fun handleAgentEngineEvent(event: AgentEvent) {
+        when (event) {
+            is AgentEvent.ModelRequestStarted -> {
+                updateState { copy(currentIteration = event.turnIndex) }
+            }
+
+            is AgentEvent.ModelResponseDelta -> {
+                // Handled via activeStreamingText StateFlow for smooth rendering
+                if (currentState.isAutoScrollEnabled) {
+                    sendEffect(AgentEffect.ScrollToBottom)
+                }
+            }
+
+            is AgentEvent.ToolCallReceived -> {
+                addToolCallActivity(event.toolCallId, event.toolName, event.arguments)
+                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            is AgentEvent.ToolExecutionStarted -> {
+                updateToolCardState(event.toolCallId, ToolCardState.RUNNING)
+            }
+
+            is AgentEvent.ToolExecutionCompleted -> {
+                completeToolCardActivity(event)
+                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            is AgentEvent.ContextCompactionStarted -> {
+                // Notice will be finalized on completion
+            }
+
+            is AgentEvent.ContextCompactionCompleted -> {
+                val notice = TimelineItem.CompactionNotice(
+                    id = UUID.randomUUID().toString(),
+                    reason = event.summary,
+                    tokensBefore = 0,
+                    tokensAfter = event.tokenReduction
+                )
+                updateState { copy(timelineItems = timelineItems + notice) }
+                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            is AgentEvent.AgentCompleted -> {
+                finalizeCurrentAssistantMessage(event.finalResponse)
+                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            is AgentEvent.AgentInterrupted -> {
+                finalizeCurrentAssistantMessage()
+                val notice = TimelineItem.SystemNotice(
+                    id = UUID.randomUUID().toString(),
+                    message = event.reason,
+                    isError = false
+                )
+                updateState { copy(timelineItems = timelineItems + notice) }
+                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            is AgentEvent.AgentFailed -> {
+                finalizeCurrentAssistantMessage()
+                val notice = TimelineItem.SystemNotice(
+                    id = UUID.randomUUID().toString(),
+                    message = event.errorMessage,
+                    isError = true
+                )
+                updateState {
+                    copy(
+                        timelineItems = timelineItems + notice,
+                        error = event.errorMessage
+                    )
+                }
+                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun addToolCallActivity(callId: String, toolName: String, arguments: String) {
+        finalizeCurrentAssistantMessage()
+
+        val jsonObject = runCatching { json.parseToJsonElement(arguments).jsonObject }.getOrNull()
+
+        val item: TimelineItem = when (toolName) {
+            "run_command" -> {
+                val cmd = jsonObject?.get("command")?.jsonPrimitive?.content ?: arguments
+                TimelineItem.CommandActivity(
+                    id = "call_$callId",
+                    callId = callId,
+                    command = cmd,
+                    state = ToolCardState.RUNNING,
+                    isExpanded = true
+                )
+            }
+            "read_file" -> {
+                val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: ""
+                TimelineItem.FileActivity(
+                    id = "call_$callId",
+                    callId = callId,
+                    operation = FileOperationType.READ,
+                    path = path,
+                    state = ToolCardState.RUNNING
+                )
+            }
+            "write_file" -> {
+                val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: ""
+                TimelineItem.FileActivity(
+                    id = "call_$callId",
+                    callId = callId,
+                    operation = FileOperationType.WRITE,
+                    path = path,
+                    state = ToolCardState.RUNNING
+                )
+            }
+            "list_files" -> {
+                val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: "/"
+                TimelineItem.FileActivity(
+                    id = "call_$callId",
+                    callId = callId,
+                    operation = FileOperationType.LIST,
+                    path = path,
+                    state = ToolCardState.RUNNING
+                )
+            }
+            "search_files" -> {
+                val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: "/"
+                TimelineItem.FileActivity(
+                    id = "call_$callId",
+                    callId = callId,
+                    operation = FileOperationType.SEARCH,
+                    path = path,
+                    state = ToolCardState.RUNNING
+                )
+            }
+            else -> {
+                TimelineItem.GenericToolActivity(
+                    id = "call_$callId",
+                    callId = callId,
+                    toolName = toolName,
+                    arguments = arguments,
+                    state = ToolCardState.RUNNING
+                )
+            }
+        }
+
+        updateState { copy(timelineItems = timelineItems + item) }
+    }
+
+    private fun completeToolCardActivity(event: AgentEvent.ToolExecutionCompleted) {
+        updateState {
+            val updated = timelineItems.map { item ->
+                when {
+                    item is TimelineItem.CommandActivity && item.callId == event.toolCallId -> {
+                        item.copy(
+                            state = if (event.success) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                            stdout = if (event.exitCode == 0 || event.success) event.output else "",
+                            stderr = if (event.exitCode != 0 && !event.success) event.output else "",
+                            exitCode = event.exitCode,
+                            durationMs = event.durationMs
+                        )
+                    }
+                    item is TimelineItem.FileActivity && item.callId == event.toolCallId -> {
+                        item.copy(
+                            state = if (event.success) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                            previewContent = event.output,
+                            durationMs = event.durationMs,
+                            details = if (event.success) "Completed successfully" else "Failed to access path"
+                        )
+                    }
+                    item is TimelineItem.GenericToolActivity && item.callId == event.toolCallId -> {
+                        item.copy(
+                            state = if (event.success) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                            resultText = event.output,
+                            isSuccess = event.success,
+                            durationMs = event.durationMs
+                        )
+                    }
+                    else -> item
+                }
+            }
+            copy(timelineItems = updated)
+        }
+    }
+
+    private fun updateToolCardState(callId: String, newState: ToolCardState) {
+        updateState {
+            val updated = timelineItems.map { item ->
+                when {
+                    item is TimelineItem.CommandActivity && item.callId == callId -> item.copy(state = newState)
+                    item is TimelineItem.FileActivity && item.callId == callId -> item.copy(state = newState)
+                    item is TimelineItem.GenericToolActivity && item.callId == callId -> item.copy(state = newState)
+                    else -> item
+                }
+            }
+            copy(timelineItems = updated)
+        }
+    }
+
+    private fun updateActiveAssistantMessage(text: String, isStreaming: Boolean) {
+        updateState {
+            val lastItem = timelineItems.lastOrNull()
+            if (lastItem is TimelineItem.AssistantMessage && lastItem.isStreaming) {
+                val updated = timelineItems.toMutableList()
+                updated[updated.lastIndex] = lastItem.copy(content = text, isStreaming = isStreaming)
+                copy(timelineItems = updated)
+            } else {
+                val newItem = TimelineItem.AssistantMessage(
+                    id = UUID.randomUUID().toString(),
+                    content = text,
+                    isStreaming = isStreaming
+                )
+                copy(timelineItems = timelineItems + newItem)
+            }
+        }
+    }
+
+    private fun finalizeCurrentAssistantMessage(finalText: String? = null) {
+        updateState {
+            val lastItem = timelineItems.lastOrNull()
+            if (lastItem is TimelineItem.AssistantMessage && lastItem.isStreaming) {
+                val updated = timelineItems.toMutableList()
+                val resolvedText = finalText ?: lastItem.content
+                updated[updated.lastIndex] = lastItem.copy(content = resolvedText, isStreaming = false)
+                copy(timelineItems = updated)
+            } else if (finalText != null && lastItem !is TimelineItem.AssistantMessage) {
+                val newItem = TimelineItem.AssistantMessage(
+                    id = UUID.randomUUID().toString(),
+                    content = finalText,
+                    isStreaming = false
+                )
+                copy(timelineItems = timelineItems + newItem)
+            } else {
+                this
+            }
+        }
+    }
+
+    private fun toggleItemExpansion(itemId: String) {
+        updateState {
+            val updated = timelineItems.map { item ->
+                when {
+                    item is TimelineItem.CommandActivity && item.id == itemId -> item.copy(isExpanded = !item.isExpanded)
+                    item is TimelineItem.FileActivity && item.id == itemId -> item.copy(isExpanded = !item.isExpanded)
+                    item is TimelineItem.GenericToolActivity && item.id == itemId -> item.copy(isExpanded = !item.isExpanded)
+                    else -> item
+                }
+            }
+            copy(timelineItems = updated)
+        }
+    }
+
+    private fun createNewSession() {
+        val newSessionId = UUID.randomUUID().toString()
+        updateState {
+            copy(
+                sessionId = newSessionId,
+                sessionTitle = "New Development Session",
+                timelineItems = emptyList(),
+                currentIteration = 0,
+                error = null
+            )
+        }
+        val config = activeConfig
+        if (config != null) {
+            viewModelScope.launch {
+                sessionRepository.createSession(
+                    providerId = config.id,
+                    modelId = currentState.modelId,
+                    title = "New Development Session"
+                )
+            }
+        }
+    }
+
+    private fun loadExistingSession(sessionId: String) {
+        viewModelScope.launch {
+            val session = sessionRepository.getSessionById(sessionId) ?: return@launch
+            val messages = sessionRepository.getMessagesForSessionSync(sessionId)
+
+            val items = mutableListOf<TimelineItem>()
+            messages.forEach { msg ->
+                when (msg.role) {
+                    "user" -> {
+                        items.add(
+                            TimelineItem.UserMessage(
+                                id = UUID.randomUUID().toString(),
+                                content = msg.content.orEmpty()
+                            )
+                        )
+                    }
+                    "assistant" -> {
+                        if (!msg.content.isNullOrBlank()) {
+                            items.add(
+                                TimelineItem.AssistantMessage(
+                                    id = UUID.randomUUID().toString(),
+                                    content = msg.content,
+                                    isStreaming = false
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            updateState {
+                copy(
+                    sessionId = sessionId,
+                    sessionTitle = session.title,
+                    timelineItems = items
+                )
+            }
+        }
+    }
+}

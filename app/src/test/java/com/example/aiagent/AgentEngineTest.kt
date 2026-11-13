@@ -1,0 +1,246 @@
+package com.example.aiagent
+
+import com.example.aiagent.core.agent.context.ConservativeTokenEstimator
+import com.example.aiagent.core.agent.context.DefaultModelCapabilityRegistry
+import com.example.aiagent.core.agent.context.ModelCapabilityRegistry
+import com.example.aiagent.core.agent.context.TokenEstimator
+import com.example.aiagent.core.agent.engine.AgentState
+import com.example.aiagent.core.agent.engine.DefaultAgentEngine
+import com.example.aiagent.core.agent.prompt.SystemPromptBuilder
+import com.example.aiagent.core.agent.tool.AgentTool
+import com.example.aiagent.core.agent.tool.DefaultToolApprovalPolicy
+import com.example.aiagent.core.agent.tool.DefaultToolRegistry
+import com.example.aiagent.core.agent.tool.ToolApprovalPolicy
+import com.example.aiagent.core.agent.tool.ToolDefinition
+import com.example.aiagent.core.agent.tool.ToolExecutionContext
+import com.example.aiagent.core.agent.tool.ToolExecutionResult
+import com.example.aiagent.core.agent.tool.ToolRegistry
+import com.example.aiagent.core.linux.architecture.LinuxArchitectureDetector
+import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
+import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
+import com.example.aiagent.core.linux.proot.ProotManager
+import com.example.aiagent.data.agent.remote.FunctionCallDto
+import com.example.aiagent.data.agent.remote.LLMClient
+import com.example.aiagent.data.agent.remote.LLMStreamEvent
+import com.example.aiagent.data.agent.remote.ToolCallDto
+import com.example.aiagent.domain.agent.repository.AgentSessionRepository
+import com.example.aiagent.domain.provider.model.ProviderConfig
+import com.example.aiagent.domain.provider.model.ProviderType
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class AgentEngineTest {
+
+    private val llmClient = mockk<LLMClient>()
+    private val testJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val toolApprovalPolicy = DefaultToolApprovalPolicy(testJson)
+    private val systemPromptBuilder = mockk<SystemPromptBuilder>()
+    private val contextCompressor = mockk<com.example.aiagent.core.agent.context.ContextCompressor>()
+    private val modelCapabilityRegistry: ModelCapabilityRegistry = DefaultModelCapabilityRegistry()
+    private val tokenEstimator = ConservativeTokenEstimator()
+    private val sessionRepository = mockk<AgentSessionRepository>(relaxed = true)
+    private val runtimeManager = mockk<LinuxRuntimeManager>(relaxed = true)
+    private val filesystemManager = mockk<LinuxFilesystemManager>(relaxed = true)
+    private val prootManager = mockk<ProotManager>(relaxed = true)
+    private val architectureDetector = mockk<LinuxArchitectureDetector>(relaxed = true)
+
+    private val mockEchoTool = object : AgentTool {
+        override val definition = ToolDefinition(
+            name = "run_command",
+            description = "Runs shell command",
+            parametersSchema = kotlinx.serialization.json.JsonObject(emptyMap())
+        )
+
+        override suspend fun execute(argumentsJson: String, context: ToolExecutionContext): ToolExecutionResult {
+            return ToolExecutionResult.success("echo output")
+        }
+    }
+
+    private val toolRegistry: ToolRegistry = DefaultToolRegistry(listOf(mockEchoTool))
+
+    private lateinit var agentEngine: DefaultAgentEngine
+
+    private val testConfig = ProviderConfig(
+        id = "openai",
+        name = "OpenAI",
+        type = ProviderType.CUSTOM_OPENAI,
+        baseUrl = "https://api.openai.com/v1",
+        apiKey = "sk-test"
+    )
+
+    @Before
+    fun setUp() {
+        every { systemPromptBuilder.buildSystemPrompt(any(), any(), any()) } returns "System Instructions"
+        coEvery { sessionRepository.getMessagesForSessionSync(any()) } returns emptyList()
+
+        agentEngine = DefaultAgentEngine(
+            llmClient = llmClient,
+            toolRegistry = toolRegistry,
+            toolApprovalPolicy = toolApprovalPolicy,
+            systemPromptBuilder = systemPromptBuilder,
+            contextCompressor = contextCompressor,
+            modelCapabilityRegistry = modelCapabilityRegistry,
+            tokenEstimator = tokenEstimator,
+            sessionRepository = sessionRepository,
+            runtimeManager = runtimeManager,
+            filesystemManager = filesystemManager,
+            prootManager = prootManager,
+            architectureDetector = architectureDetector
+        )
+    }
+
+    @Test
+    fun startTask_completesSuccessfullyWhenNoToolsRequested() = runBlocking {
+        every { llmClient.streamChatCompletion(any(), any()) } returns flowOf(
+            LLMStreamEvent.TextDelta("I will help you with that. "),
+            LLMStreamEvent.TextDelta("Task finished!"),
+            LLMStreamEvent.Completed(
+                finishReason = "stop",
+                accumulatedContent = "I will help you with that. Task finished!",
+                toolCalls = emptyList()
+            )
+        )
+
+        val job = agentEngine.startTask(
+            sessionId = "session_1",
+            userPrompt = "What is the status?",
+            config = testConfig,
+            modelId = "gpt-4o"
+        )
+
+        job.join()
+
+        assertEquals(AgentState.COMPLETED, agentEngine.state.value)
+    }
+
+    @Test
+    fun startTask_executesToolCallAndProceedsToNextTurn() = runBlocking {
+        var turn = 0
+        every { llmClient.streamChatCompletion(any(), any()) } answers {
+            turn++
+            if (turn == 1) {
+                // First turn requests a tool call
+                flowOf(
+                    LLMStreamEvent.Completed(
+                        finishReason = "tool_calls",
+                        accumulatedContent = "Running command now",
+                        toolCalls = listOf(
+                            ToolCallDto(
+                                id = "call_abc",
+                                function = FunctionCallDto(name = "run_command", arguments = "{\"command\": \"echo hello\"}")
+                            )
+                        )
+                    )
+                )
+            } else {
+                // Second turn concludes
+                flowOf(
+                    LLMStreamEvent.TextDelta("Done with command execution."),
+                    LLMStreamEvent.Completed(
+                        finishReason = "stop",
+                        accumulatedContent = "Done with command execution.",
+                        toolCalls = emptyList()
+                    )
+                )
+            }
+        }
+
+        val job = agentEngine.startTask(
+            sessionId = "session_2",
+            userPrompt = "Run echo hello",
+            config = testConfig,
+            modelId = "gpt-4o"
+        )
+
+        job.join()
+
+        assertEquals(AgentState.COMPLETED, agentEngine.state.value)
+        assertEquals(2, turn)
+    }
+
+    @Test
+    fun startTask_pausesForApprovalOnDangerousCommand() = runBlocking {
+        var turn = 0
+        every { llmClient.streamChatCompletion(any(), any()) } answers {
+            turn++
+            if (turn == 1) {
+                flowOf(
+                    LLMStreamEvent.Completed(
+                        finishReason = "tool_calls",
+                        accumulatedContent = "Cleaning build directory",
+                        toolCalls = listOf(
+                            ToolCallDto(
+                                id = "call_danger",
+                                function = FunctionCallDto(name = "run_command", arguments = "{\"command\": \"rm -rf /root/build\"}")
+                            )
+                        )
+                    )
+                )
+            } else {
+                flowOf(
+                    LLMStreamEvent.Completed(
+                        finishReason = "stop",
+                        accumulatedContent = "Build directory cleaned.",
+                        toolCalls = emptyList()
+                    )
+                )
+            }
+        }
+
+        val job = agentEngine.startTask(
+            sessionId = "session_danger",
+            userPrompt = "Clean up build",
+            config = testConfig,
+            modelId = "gpt-4o"
+        )
+
+        // Give the loop a moment to hit the approval gate
+        var waiting = false
+        for (i in 1..20) {
+            if (agentEngine.state.value == AgentState.WAITING_FOR_APPROVAL) {
+                waiting = true
+                break
+            }
+            kotlinx.coroutines.delay(50)
+        }
+
+        assertTrue("Expected WAITING_FOR_APPROVAL state", waiting)
+        assertNotNull(agentEngine.pendingApproval.value)
+        assertEquals("call_danger", agentEngine.pendingApproval.value?.toolCallId)
+
+        // Approve it and verify completion
+        agentEngine.approvePendingAction("call_danger")
+        job.join()
+
+        assertEquals(AgentState.COMPLETED, agentEngine.state.value)
+    }
+
+    @Test
+    fun interrupt_cancelsExecutionAndSetsInterruptedState() = runBlocking {
+        every { llmClient.streamChatCompletion(any(), any()) } returns kotlinx.coroutines.flow.flow {
+            emit(LLMStreamEvent.TextDelta("Starting work..."))
+            kotlinx.coroutines.awaitCancellation()
+        }
+
+        val job = agentEngine.startTask(
+            sessionId = "session_interrupt",
+            userPrompt = "Do something long",
+            config = testConfig,
+            modelId = "gpt-4o"
+        )
+
+        kotlinx.coroutines.delay(100)
+        agentEngine.interrupt("User cancelled")
+        job.join()
+
+        assertEquals(AgentState.INTERRUPTED, agentEngine.state.value)
+    }
+}

@@ -46,4 +46,13 @@ object UrlUtils {
         val base = normalizeBaseUrl(normalizedBaseUrl)
         return "$base/models"
     }
+
+    /**
+     * Constructs the standard chat completions endpoint URL from a normalized base URL.
+     * Example: "https://api.openai.com/v1" -> "https://api.openai.com/v1/chat/completions"
+     */
+    fun buildChatCompletionsEndpoint(normalizedBaseUrl: String): String {
+        val base = normalizeBaseUrl(normalizedBaseUrl)
+        return "$base/chat/completions"
+    }
 }

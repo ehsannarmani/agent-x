@@ -38,6 +38,8 @@ data class AppTypography(
 
     // Meta styles
     val caption: TextStyle,
+    val captionBold: TextStyle,
+    val bodySmallBold: TextStyle,
     val overline: TextStyle,
 
     // Developer Monospace styles
@@ -146,6 +148,20 @@ val DefaultAppTypography = AppTypography(
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.2.sp
+    ),
+    captionBold = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.2.sp
+    ),
+    bodySmallBold = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp
     ),
     overline = TextStyle(
         fontFamily = FontFamily.SansSerif,

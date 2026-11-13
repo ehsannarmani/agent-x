@@ -17,4 +17,7 @@ sealed interface AppRoute {
 
     @Serializable
     data object Terminal : AppRoute
+
+    @Serializable
+    data class Agent(val sessionId: String? = null) : AppRoute
 }

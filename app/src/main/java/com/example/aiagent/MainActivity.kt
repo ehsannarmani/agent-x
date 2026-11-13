@@ -21,6 +21,8 @@ import com.example.aiagent.core.designsystem.components.status.LoadingIndicator
 import com.example.aiagent.core.designsystem.preview.DesignSystemCatalog
 import com.example.aiagent.core.designsystem.theme.AppTheme
 import com.example.aiagent.core.navigation.AppRoute
+import com.example.aiagent.presentation.agent.screens.AgentScreen
+import com.example.aiagent.presentation.agent.viewmodel.AgentViewModel
 import com.example.aiagent.presentation.main.MainScreen
 import com.example.aiagent.presentation.main.MainViewModel
 import com.example.aiagent.presentation.onboarding.model.OnboardingEffect
@@ -102,7 +104,22 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onOpenTerminal = {
                                         navController.navigate(AppRoute.Terminal)
+                                    },
+                                    onOpenAgent = {
+                                        navController.navigate(AppRoute.Agent())
                                     }
+                                )
+                            }
+
+                            composable<AppRoute.Agent> {
+                                val agentViewModel: AgentViewModel = koinViewModel()
+                                val agentState by agentViewModel.uiState.collectAsStateWithLifecycle()
+
+                                AgentScreen(
+                                    state = agentState,
+                                    onIntent = agentViewModel::handleIntent,
+                                    onNavigateBack = { navController.popBackStack() },
+                                    effectFlow = agentViewModel.effect
                                 )
                             }
 

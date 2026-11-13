@@ -1,5 +1,31 @@
 package com.example.aiagent.di
 
+import androidx.room.Room
+import com.example.aiagent.core.agent.context.ConservativeTokenEstimator
+import com.example.aiagent.core.agent.context.ContextCompressor
+import com.example.aiagent.core.agent.context.DefaultContextCompressor
+import com.example.aiagent.core.agent.context.DefaultModelCapabilityRegistry
+import com.example.aiagent.core.agent.context.ModelCapabilityRegistry
+import com.example.aiagent.core.agent.context.TokenEstimator
+import com.example.aiagent.core.agent.engine.AgentEngine
+import com.example.aiagent.core.agent.engine.DefaultAgentEngine
+import com.example.aiagent.core.agent.prompt.DefaultSystemPromptBuilder
+import com.example.aiagent.core.agent.prompt.SystemPromptBuilder
+import com.example.aiagent.core.agent.tool.DefaultToolApprovalPolicy
+import com.example.aiagent.core.agent.tool.DefaultToolRegistry
+import com.example.aiagent.core.agent.tool.ListFilesTool
+import com.example.aiagent.core.agent.tool.ReadFileTool
+import com.example.aiagent.core.agent.tool.RunCommandTool
+import com.example.aiagent.core.agent.tool.SearchFilesTool
+import com.example.aiagent.core.agent.tool.ToolApprovalPolicy
+import com.example.aiagent.core.agent.tool.ToolRegistry
+import com.example.aiagent.core.agent.tool.WriteFileTool
+import com.example.aiagent.data.agent.local.AppDatabase
+import com.example.aiagent.data.agent.remote.LLMClient
+import com.example.aiagent.data.agent.remote.OkHttpLLMClient
+import com.example.aiagent.domain.agent.repository.AgentSessionRepository
+import com.example.aiagent.domain.agent.repository.AgentSessionRepositoryImpl
+import com.example.aiagent.presentation.agent.viewmodel.AgentViewModel
 import com.example.aiagent.data.provider.impl.CustomOpenAiProvider
 import com.example.aiagent.data.provider.local.ModelRepositoryImpl
 import com.example.aiagent.data.provider.local.OnboardingRepositoryImpl
@@ -157,6 +183,84 @@ val appModule = module {
     viewModel {
         TerminalViewModel(
             runtimeManager = get()
+        )
+    }
+
+    // Agent Persistence & Database
+    single {
+        Room.databaseBuilder(
+            androidContext(),
+            AppDatabase::class.java,
+            "ai_agent_database"
+        ).fallbackToDestructiveMigration().build()
+    }
+    single { get<AppDatabase>().agentDao() }
+    single<AgentSessionRepository> {
+        AgentSessionRepositoryImpl(
+            agentDao = get(),
+            json = get()
+        )
+    }
+
+    // LLM Communication & Streaming
+    single<LLMClient> {
+        OkHttpLLMClient(
+            httpClient = get(),
+            json = get(),
+            ioDispatcher = get(named("IO"))
+        )
+    }
+
+    // Context & Capability Management
+    single<ModelCapabilityRegistry> { DefaultModelCapabilityRegistry() }
+    single<TokenEstimator> { ConservativeTokenEstimator() }
+    single<ContextCompressor> { DefaultContextCompressor(llmClient = get()) }
+
+    // Tool System & Linux Integration
+    single<ToolApprovalPolicy> { DefaultToolApprovalPolicy(json = get()) }
+    single { RunCommandTool(json = get()) }
+    single { ReadFileTool(json = get()) }
+    single { WriteFileTool(json = get()) }
+    single { ListFilesTool(json = get()) }
+    single { SearchFilesTool(json = get()) }
+    single<ToolRegistry> {
+        DefaultToolRegistry(
+            listOf(
+                get<RunCommandTool>(),
+                get<ReadFileTool>(),
+                get<WriteFileTool>(),
+                get<ListFilesTool>(),
+                get<SearchFilesTool>()
+            )
+        )
+    }
+
+    // Agent System Prompt & Engine
+    single<SystemPromptBuilder> { DefaultSystemPromptBuilder() }
+    single<AgentEngine> {
+        DefaultAgentEngine(
+            llmClient = get(),
+            toolRegistry = get(),
+            toolApprovalPolicy = get(),
+            systemPromptBuilder = get(),
+            contextCompressor = get(),
+            modelCapabilityRegistry = get(),
+            tokenEstimator = get(),
+            sessionRepository = get(),
+            runtimeManager = get(),
+            filesystemManager = get(),
+            prootManager = get(),
+            architectureDetector = get()
+        )
+    }
+
+    viewModel {
+        AgentViewModel(
+            agentEngine = get(),
+            sessionRepository = get(),
+            providerRepository = get(),
+            modelRepository = get(),
+            json = get()
         )
     }
 }

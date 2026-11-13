@@ -1,0 +1,435 @@
+package com.example.aiagent.presentation.agent.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.example.aiagent.core.agent.context.ContextUsageSnapshot
+import com.example.aiagent.core.agent.engine.AgentState
+import com.example.aiagent.core.designsystem.components.buttons.IconButton
+import com.example.aiagent.core.designsystem.components.developer.CodeBlock
+import com.example.aiagent.core.designsystem.components.developer.InlineCode
+import com.example.aiagent.core.designsystem.components.navigation.AppToolbar
+import com.example.aiagent.core.designsystem.components.status.StatusBadge
+import com.example.aiagent.core.designsystem.components.status.StatusType
+import com.example.aiagent.core.designsystem.components.surfaces.AppCard
+import com.example.aiagent.core.designsystem.icons.AppIcons
+import com.example.aiagent.core.designsystem.preview.ThemePreviews
+import com.example.aiagent.core.designsystem.theme.AppTheme
+import com.example.aiagent.presentation.agent.components.AgentInputBar
+import com.example.aiagent.presentation.agent.components.AgentStatusCard
+import com.example.aiagent.presentation.agent.components.ApprovalCard
+import com.example.aiagent.presentation.agent.components.CommandExecutionCard
+import com.example.aiagent.presentation.agent.components.ContextUsageIndicator
+import com.example.aiagent.presentation.agent.components.FileActivityCard
+import com.example.aiagent.presentation.agent.components.ToolExecutionCard
+import com.example.aiagent.presentation.agent.model.AgentEffect
+import com.example.aiagent.presentation.agent.model.AgentIntent
+import com.example.aiagent.presentation.agent.model.AgentUiState
+import com.example.aiagent.presentation.agent.model.FileOperationType
+import com.example.aiagent.presentation.agent.model.TimelineItem
+import com.example.aiagent.presentation.agent.model.ToolCardState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+
+@Composable
+fun AgentScreen(
+    state: AgentUiState,
+    onIntent: (AgentIntent) -> Unit,
+    onNavigateBack: () -> Unit,
+    effectFlow: Flow<AgentEffect> = emptyFlow(),
+    modifier: Modifier = Modifier
+) {
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Determine if user has scrolled away from the bottom
+    val isScrolledToBottom by remember {
+        derivedStateOf {
+            val totalItems = listState.layoutInfo.totalItemsCount
+            if (totalItems == 0) return@derivedStateOf true
+            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisibleItem >= totalItems - 2
+        }
+    }
+
+    LaunchedEffect(effectFlow) {
+        effectFlow.collect { effect ->
+            when (effect) {
+                is AgentEffect.ScrollToBottom -> {
+                    if (state.timelineItems.isNotEmpty() && state.isAutoScrollEnabled) {
+                        listState.animateScrollToItem(state.timelineItems.size - 1)
+                    }
+                }
+                is AgentEffect.ShowToast -> {}
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = AppTheme.colors.background,
+        topBar = {
+            AppToolbar(
+                title = state.sessionTitle,
+                navigationIcon = AppIcons.ArrowLeft,
+                onNavigationClick = onNavigateBack,
+                navigationIconContentDescription = "Back",
+                actions = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InlineCode(code = state.modelId)
+                        Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
+                        IconButton(
+                            icon = AppIcons.Plus,
+                            contentDescription = "New Session",
+                            onClick = { onIntent(AgentIntent.CreateNewSession) }
+                        )
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            AgentInputBar(
+                value = state.inputPrompt,
+                onValueChange = { onIntent(AgentIntent.InputChanged(it)) },
+                onSend = { onIntent(AgentIntent.SendMessage(state.inputPrompt)) },
+                onStop = { onIntent(AgentIntent.StopExecution) },
+                isRunning = state.isRunning,
+                enabled = state.isInputEnabled
+            )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Pinned Context & Status Indicator Area
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ContextUsageIndicator(
+                        contextUsage = state.contextUsage,
+                        isCompacting = state.agentState == AgentState.COMPACTING_CONTEXT
+                    )
+
+                    AgentStatusCard(
+                        agentState = state.agentState,
+                        currentIteration = state.currentIteration,
+                        maxIterations = state.maxIterations,
+                        onStopClick = { onIntent(AgentIntent.StopExecution) }
+                    )
+                }
+
+                // Security Approval Card (Pinned if active)
+                if (state.activeApproval != null) {
+                    Box(modifier = Modifier.padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.sm)) {
+                        ApprovalCard(
+                            approval = state.activeApproval,
+                            onApprove = { onIntent(AgentIntent.ApproveTool(state.activeApproval.toolCallId)) },
+                            onReject = { reason -> onIntent(AgentIntent.RejectTool(state.activeApproval.toolCallId, reason)) }
+                        )
+                    }
+                }
+
+                // Interactive Timeline
+                if (state.timelineItems.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f)
+                            .padding(AppTheme.spacing.xl),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Command,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = AppTheme.colors.accentCyan
+                            )
+                            Text(
+                                text = "Autonomous AI Developer Agent",
+                                style = AppTheme.typography.titleMedium,
+                                color = AppTheme.colors.textPrimary
+                            )
+                            Text(
+                                text = "Give the agent a coding task. It can write code, run shell commands in PRoot Debian, test outputs, and fix bugs autonomously.",
+                                style = AppTheme.typography.bodyMedium,
+                                color = AppTheme.colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = AppTheme.spacing.md)
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(AppTheme.spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
+                    ) {
+                        items(
+                            items = state.timelineItems,
+                            key = { it.id }
+                        ) { item ->
+                            when (item) {
+                                is TimelineItem.UserMessage -> {
+                                    UserMessageItem(message = item)
+                                }
+                                is TimelineItem.AssistantMessage -> {
+                                    AssistantMessageItem(message = item)
+                                }
+                                is TimelineItem.CommandActivity -> {
+                                    CommandExecutionCard(
+                                        activity = item,
+                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
+                                    )
+                                }
+                                is TimelineItem.FileActivity -> {
+                                    FileActivityCard(
+                                        activity = item,
+                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
+                                    )
+                                }
+                                is TimelineItem.GenericToolActivity -> {
+                                    ToolExecutionCard(
+                                        activity = item,
+                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
+                                    )
+                                }
+                                is TimelineItem.CompactionNotice -> {
+                                    CompactionNoticeItem(notice = item)
+                                }
+                                is TimelineItem.SystemNotice -> {
+                                    SystemNoticeItem(notice = item)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Scroll to Bottom Floating Action Button
+            AnimatedVisibility(
+                visible = !isScrolledToBottom,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = AppTheme.spacing.lg, end = AppTheme.spacing.lg)
+            ) {
+                FloatingActionButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            if (state.timelineItems.isNotEmpty()) {
+                                listState.animateScrollToItem(state.timelineItems.size - 1)
+                            }
+                        }
+                    },
+                    containerColor = AppTheme.colors.surfaceVariant,
+                    contentColor = AppTheme.colors.accentCyan,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.ChevronDown,
+                        contentDescription = "Scroll to bottom",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserMessageItem(message: TimelineItem.UserMessage) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.85f),
+            shape = AppTheme.shapes.medium,
+            color = AppTheme.colors.primary.copy(alpha = 0.15f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.4f))
+        ) {
+            Column(modifier = Modifier.padding(AppTheme.spacing.md)) {
+                Text(
+                    text = "YOU",
+                    style = AppTheme.typography.captionBold,
+                    color = AppTheme.colors.primary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = message.content,
+                    style = AppTheme.typography.bodyMedium,
+                    color = AppTheme.colors.textPrimary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = AppTheme.shapes.medium,
+            color = AppTheme.colors.surfaceVariant.copy(alpha = 0.5f),
+            border = androidx.compose.foundation.BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.codeBorder)
+        ) {
+            Column(modifier = Modifier.padding(AppTheme.spacing.md)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "ASSISTANT",
+                        style = AppTheme.typography.captionBold,
+                        color = AppTheme.colors.accentCyan
+                    )
+                    if (message.isStreaming) {
+                        StatusBadge(
+                            text = "Streaming",
+                            type = StatusType.Accent,
+                            leadingDot = true
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = message.content,
+                    style = AppTheme.typography.bodyMedium,
+                    color = AppTheme.colors.textPrimary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactionNoticeItem(notice: TimelineItem.CompactionNotice) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = AppTheme.spacing.xs),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        StatusBadge(
+            text = "Context Compacted: ${notice.reason} (-${notice.tokensAfter} tokens)",
+            type = StatusType.Neutral,
+            leadingDot = false
+        )
+    }
+}
+
+@Composable
+private fun SystemNoticeItem(notice: TimelineItem.SystemNotice) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = AppTheme.shapes.small,
+        color = if (notice.isError) AppTheme.colors.error.copy(alpha = 0.15f) else AppTheme.colors.surfaceVariant,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (notice.isError) AppTheme.colors.error.copy(alpha = 0.5f) else AppTheme.colors.codeBorder
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(AppTheme.spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (notice.isError) AppIcons.Error else AppIcons.Info,
+                contentDescription = null,
+                tint = if (notice.isError) AppTheme.colors.error else AppTheme.colors.textSecondary,
+                modifier = Modifier.size(AppTheme.dimensions.iconSm)
+            )
+            Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+            Text(
+                text = notice.message,
+                style = AppTheme.typography.bodySmall,
+                color = if (notice.isError) AppTheme.colors.error else AppTheme.colors.textSecondary
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+fun AgentScreenPreview() {
+    AppTheme {
+        AgentScreen(
+            state = AgentUiState(
+                sessionId = "preview_1",
+                sessionTitle = "Python Math Script",
+                modelId = "gpt-4o",
+                agentState = AgentState.IDLE,
+                contextUsage = ContextUsageSnapshot(
+                    estimatedTokens = 4200,
+                    contextWindow = 128000
+                ),
+                timelineItems = listOf(
+                    TimelineItem.UserMessage(id = "1", content = "Create a python script that tests primes."),
+                    TimelineItem.AssistantMessage(id = "2", content = "I will write prime.py and run it inside the Debian environment."),
+                    TimelineItem.CommandActivity(
+                        id = "3",
+                        callId = "call_1",
+                        command = "python3 prime.py",
+                        state = ToolCardState.SUCCESS,
+                        exitCode = 0,
+                        stdout = "Is 97 prime? True",
+                        durationMs = 120
+                    )
+                )
+            ),
+            onIntent = {},
+            onNavigateBack = {}
+        )
+    }
+}
