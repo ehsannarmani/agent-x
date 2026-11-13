@@ -7,7 +7,10 @@ import kotlinx.serialization.Serializable
  */
 sealed interface AppRoute {
     @Serializable
-    data object Home : AppRoute
+    data object Onboarding : AppRoute
+
+    @Serializable
+    data object Main : AppRoute
 
     @Serializable
     data object DesignCatalog : AppRoute

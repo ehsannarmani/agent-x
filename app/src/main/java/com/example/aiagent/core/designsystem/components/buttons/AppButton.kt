@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -37,6 +38,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.aiagent.core.designsystem.icons.AppIcons
+import com.example.aiagent.core.designsystem.preview.ThemePreviews
 import com.example.aiagent.core.designsystem.theme.AppTheme
 
 enum class ButtonSize {
@@ -380,6 +383,46 @@ private fun AppBaseButton(
                     tint = currentContentColor
                 )
             }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+fun ButtonsPreview() {
+    AppTheme {
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppTheme.colors.background)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(text = "Primary", onClick = {})
+                PrimaryButton(text = "Loading", onClick = {}, isLoading = true)
+                PrimaryButton(text = "Disabled", onClick = {}, enabled = false)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(text = "Secondary", onClick = {}, leadingIcon = AppIcons.Terminal)
+                OutlinedButton(text = "Outlined", onClick = {})
+                DestructiveButton(text = "Delete", onClick = {}, leadingIcon = AppIcons.Trash)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(text = "Text Action", onClick = {})
+                IconButton(icon = AppIcons.Settings, contentDescription = "Settings", onClick = {})
+                TonalIconButton(icon = AppIcons.Copy, contentDescription = "Copy", onClick = {})
+            }
+
+            PrimaryButton(
+                text = "Full Width Action",
+                onClick = {},
+                fullWidth = true,
+                leadingIcon = AppIcons.Play,
+                trailingIcon = AppIcons.ArrowRight
+            )
         }
     }
 }

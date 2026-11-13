@@ -4,13 +4,28 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.aiagent.core.designsystem.components.status.LoadingIndicator
 import com.example.aiagent.core.designsystem.preview.DesignSystemCatalog
 import com.example.aiagent.core.designsystem.theme.AppTheme
 import com.example.aiagent.core.navigation.AppRoute
-import com.example.aiagent.presentation.screens.HomeScreen
+import com.example.aiagent.presentation.main.MainScreen
+import com.example.aiagent.presentation.main.MainViewModel
+import com.example.aiagent.presentation.onboarding.model.OnboardingEffect
+import com.example.aiagent.presentation.onboarding.screens.OnboardingScreen
+import com.example.aiagent.presentation.onboarding.viewmodel.OnboardingViewModel
+import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,22 +34,75 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AppTheme {
-                val navController = rememberNavController()
+                val mainViewModel: MainViewModel = koinViewModel()
+                val isOnboardingCompleted by mainViewModel.isOnboardingCompleted.collectAsStateWithLifecycle()
 
-                NavHost(
-                    navController = navController,
-                    startDestination = AppRoute.Home
-                ) {
-                    composable<AppRoute.Home> {
-                        HomeScreen(
-                            onNavigateToCatalog = {
-                                navController.navigate(AppRoute.DesignCatalog)
-                            }
-                        )
+                when (val isCompleted = isOnboardingCompleted) {
+                    null -> {
+                        // Startup state loading from DataStore
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(AppTheme.colors.background),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LoadingIndicator()
+                        }
                     }
 
-                    composable<AppRoute.DesignCatalog> {
-                        DesignSystemCatalog()
+                    else -> {
+                        val navController = rememberNavController()
+
+                        NavHost(
+                            navController = navController,
+                            startDestination = if (isCompleted) AppRoute.Main else AppRoute.Onboarding
+                        ) {
+                            composable<AppRoute.Onboarding> {
+                                val onboardingViewModel: OnboardingViewModel = koinViewModel()
+                                val state by onboardingViewModel.uiState.collectAsStateWithLifecycle()
+
+                                LaunchedEffect(Unit) {
+                                    onboardingViewModel.effect.collect { effect ->
+                                        when (effect) {
+                                            is OnboardingEffect.NavigateToMain -> {
+                                                navController.navigate(AppRoute.Main) {
+                                                    popUpTo(AppRoute.Onboarding) { inclusive = true }
+                                                }
+                                            }
+                                            is OnboardingEffect.ShowToast -> {}
+                                        }
+                                    }
+                                }
+
+                                OnboardingScreen(
+                                    state = state,
+                                    onIntent = onboardingViewModel::handleIntent
+                                )
+                            }
+
+                            composable<AppRoute.Main> {
+                                val activeProviderConfig by mainViewModel.activeProviderConfig.collectAsStateWithLifecycle()
+                                val configuredModels by mainViewModel.configuredModels.collectAsStateWithLifecycle()
+
+                                MainScreen(
+                                    providerConfig = activeProviderConfig,
+                                    configuredModels = configuredModels,
+                                    onReconfigureProvider = {
+                                        mainViewModel.resetOnboarding()
+                                        navController.navigate(AppRoute.Onboarding) {
+                                            popUpTo(AppRoute.Main) { inclusive = true }
+                                        }
+                                    },
+                                    onOpenDesignCatalog = {
+                                        navController.navigate(AppRoute.DesignCatalog)
+                                    }
+                                )
+                            }
+
+                            composable<AppRoute.DesignCatalog> {
+                                DesignSystemCatalog()
+                            }
+                        }
                     }
                 }
             }

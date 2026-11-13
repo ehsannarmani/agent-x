@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.designsystem.components.buttons.IconButton
 import com.example.aiagent.core.designsystem.icons.AppIcons
+import com.example.aiagent.core.designsystem.preview.ThemePreviews
 import com.example.aiagent.core.designsystem.theme.AppTheme
 
 enum class IndicatorState {
@@ -245,4 +246,65 @@ fun FileTypeIcon(
         modifier = modifier.size(size),
         tint = color
     )
+}
+
+@ThemePreviews
+@Composable
+fun DeveloperPrimitivesPreview() {
+    AppTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppTheme.colors.background)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatusIndicator(state = IndicatorState.Ready)
+                StatusIndicator(state = IndicatorState.Running)
+                StatusIndicator(state = IndicatorState.Failed)
+                StatusIndicator(state = IndicatorState.Technical)
+
+                FileTypeIcon(extension = "kt")
+                FileTypeIcon(extension = "json")
+                FileTypeIcon(extension = "gradle")
+                FileTypeIcon(extension = "md")
+
+                InlineCode(code = "git commit -m 'feat'")
+            }
+
+            CodeBlock(
+                code = """
+                val engine = AgentEngine.Builder()
+                    .setModel("gemini-2.5-pro")
+                    .setSandboxEnabled(true)
+                    .build()
+                """.trimIndent(),
+                filename = "AgentEngine.kt",
+                language = "kotlin",
+                onCopy = {}
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppTheme.colors.terminalBackground, AppTheme.shapes.small)
+                    .padding(12.dp)
+            ) {
+                TerminalLine(
+                    text = "gradlew assembleDebug",
+                    isCommand = true,
+                    timestamp = "10:14:22"
+                )
+                TerminalLine(
+                    text = "BUILD SUCCESSFUL in 1m 16s",
+                    isCommand = false,
+                    timestamp = "10:15:38"
+                )
+            }
+        }
+    }
 }
