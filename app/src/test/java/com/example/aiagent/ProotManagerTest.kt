@@ -1,0 +1,85 @@
+package com.example.aiagent
+
+import com.example.aiagent.core.linux.environment.DefaultLinuxEnvironmentManager
+import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
+import com.example.aiagent.core.linux.profile.RuntimeProfile
+import com.example.aiagent.core.linux.proot.DefaultProotManager
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ProotManagerTest {
+
+    private val filesystemManager = mockk<LinuxFilesystemManager>()
+    private val environmentManager = DefaultLinuxEnvironmentManager()
+    private val prootManager = DefaultProotManager(filesystemManager, environmentManager)
+
+    @Test
+    fun buildInteractiveShellCommand_constructsStandardProotArguments() {
+        val mockBase = File("/data/user/0/com.example.aiagent/files/linux")
+        val mockRootfs = File(mockBase, "distributions/debian-arm64/rootfs")
+        val mockProot = File(mockBase, "runtime/proot")
+        val mockTemp = File(mockBase, "tmp")
+
+        every { filesystemManager.getRootfsDir(any()) } returns mockRootfs
+        every { filesystemManager.getProotBinaryFile(any()) } returns mockProot
+        every { filesystemManager.getTempDir() } returns mockTemp
+        every { filesystemManager.getRuntimeBinDir() } returns File(mockBase, "runtime")
+
+        val cmd = prootManager.buildInteractiveShellCommand(RuntimeProfile.DEBIAN_ARM64)
+
+        assertEquals(mockProot, cmd.executable)
+        assertEquals(mockRootfs, cmd.workingDirectory)
+
+        val args = cmd.arguments
+        // Must contain fake root and hardlink emulation
+        assertTrue("-0 flag missing", args.contains("-0"))
+        assertTrue("--link2symlink flag missing", args.contains("--link2symlink"))
+
+        // Must bind guest rootfs
+        val rIndex = args.indexOf("-r")
+        assertTrue("-r flag missing", rIndex != -1 && args[rIndex + 1] == mockRootfs.absolutePath)
+
+        // Must set guest working dir
+        val wIndex = args.indexOf("-w")
+        assertTrue("-w flag missing", wIndex != -1 && args[wIndex + 1] == "/root")
+
+        // Must bind essential host directories
+        assertTrue("Missing /dev bind", args.contains("/dev"))
+        assertTrue("Missing /proc bind", args.contains("/proc"))
+        assertTrue("Missing /sys bind", args.contains("/sys"))
+
+        // Must invoke bash interactive login
+        assertTrue(args.contains("/bin/bash"))
+        assertTrue(args.contains("-l"))
+
+        // Verify environment variables
+        assertEquals("/root", cmd.environment["HOME"])
+        assertEquals("C.UTF-8", cmd.environment["LANG"])
+        assertEquals("xterm-256color", cmd.environment["TERM"])
+        assertEquals("/bin/bash", cmd.environment["SHELL"])
+    }
+
+    @Test
+    fun buildExecuteCommand_appendsCommandWithDashC() {
+        val mockBase = File("/data/user/0/com.example.aiagent/files/linux")
+        val mockRootfs = File(mockBase, "distributions/debian-arm64/rootfs")
+        val mockProot = File(mockBase, "runtime/proot")
+        val mockTemp = File(mockBase, "tmp")
+
+        every { filesystemManager.getRootfsDir(any()) } returns mockRootfs
+        every { filesystemManager.getProotBinaryFile(any()) } returns mockProot
+        every { filesystemManager.getTempDir() } returns mockTemp
+        every { filesystemManager.getRuntimeBinDir() } returns File(mockBase, "runtime")
+
+        val cmd = prootManager.buildExecuteCommand(RuntimeProfile.DEBIAN_ARM64, "uname -m && apt update")
+
+        val args = cmd.arguments
+        val cIndex = args.indexOf("-c")
+        assertTrue("-c flag missing", cIndex != -1)
+        assertEquals("uname -m && apt update", args[cIndex + 1])
+    }
+}

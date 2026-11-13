@@ -26,6 +26,8 @@ import com.example.aiagent.presentation.main.MainViewModel
 import com.example.aiagent.presentation.onboarding.model.OnboardingEffect
 import com.example.aiagent.presentation.onboarding.screens.OnboardingScreen
 import com.example.aiagent.presentation.onboarding.viewmodel.OnboardingViewModel
+import com.example.aiagent.presentation.terminal.screens.TerminalScreen
+import com.example.aiagent.presentation.terminal.viewmodel.TerminalViewModel
 import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
@@ -97,7 +99,21 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onOpenDesignCatalog = {
                                         navController.navigate(AppRoute.DesignCatalog)
+                                    },
+                                    onOpenTerminal = {
+                                        navController.navigate(AppRoute.Terminal)
                                     }
+                                )
+                            }
+
+                            composable<AppRoute.Terminal> {
+                                val terminalViewModel: TerminalViewModel = koinViewModel()
+                                val terminalState by terminalViewModel.uiState.collectAsStateWithLifecycle()
+
+                                TerminalScreen(
+                                    state = terminalState,
+                                    onIntent = terminalViewModel::handleIntent,
+                                    onNavigateBack = { navController.popBackStack() }
                                 )
                             }
 

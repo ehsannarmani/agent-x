@@ -1,0 +1,150 @@
+package com.example.aiagent.presentation.terminal.viewmodel
+
+import androidx.lifecycle.viewModelScope
+import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
+import com.example.aiagent.core.linux.manager.RuntimeState
+import com.example.aiagent.core.linux.terminal.TerminalKey
+import com.example.aiagent.core.linux.terminal.TerminalSession
+import com.example.aiagent.presentation.common.BaseViewModel
+import com.example.aiagent.presentation.terminal.model.TerminalEffect
+import com.example.aiagent.presentation.terminal.model.TerminalIntent
+import com.example.aiagent.presentation.terminal.model.TerminalUiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+class TerminalViewModel(
+    private val runtimeManager: LinuxRuntimeManager
+) : BaseViewModel<TerminalUiState, TerminalIntent, TerminalEffect>(TerminalUiState()) {
+
+    private var sessionObserveJob: Job? = null
+
+    init {
+        observeRuntimeState()
+        observeActiveSession()
+    }
+
+    private fun observeRuntimeState() {
+        viewModelScope.launch {
+            runtimeManager.runtimeState.collectLatest { rState ->
+                val activeProfile = runtimeManager.getActiveProfile()
+                updateState {
+                    copy(
+                        runtimeState = rState,
+                        activeProfile = activeProfile
+                    )
+                }
+
+                // If runtime just became ready and no session is active, auto-launch shell session
+                if (rState is RuntimeState.Ready && runtimeManager.sessionManager.getActiveSession() == null) {
+                    launchSession()
+                }
+            }
+        }
+    }
+
+    private fun observeActiveSession() {
+        viewModelScope.launch {
+            runtimeManager.sessionManager.activeSession.collectLatest { session ->
+                sessionObserveJob?.cancel()
+                if (session != null) {
+                    sessionObserveJob = viewModelScope.launch {
+                        launch {
+                            session.transcriptLines.collectLatest { lines ->
+                                updateState { copy(transcriptLines = lines) }
+                                sendEffect(TerminalEffect.ScrollToBottom)
+                            }
+                        }
+                        launch {
+                            session.isRunning.collectLatest { running ->
+                                updateState { copy(isSessionRunning = running) }
+                            }
+                        }
+                    }
+                } else {
+                    updateState {
+                        copy(
+                            transcriptLines = emptyList(),
+                            isSessionRunning = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun handleIntent(intent: TerminalIntent) {
+        when (intent) {
+            is TerminalIntent.StartInstallation -> {
+                viewModelScope.launch {
+                    runtimeManager.startInstallation(intent.forceReinstall)
+                }
+            }
+            is TerminalIntent.CancelInstallation -> {
+                runtimeManager.cancelInstallation()
+            }
+            is TerminalIntent.LaunchTerminalSession -> {
+                launchSession()
+            }
+            is TerminalIntent.UpdateCommandInput -> {
+                updateState { copy(commandInput = intent.text) }
+            }
+            is TerminalIntent.ExecuteCommand -> {
+                val input = currentState.commandInput
+                val session = runtimeManager.sessionManager.getActiveSession()
+                if (session != null) {
+                    session.writeCommand(input)
+                    updateState { copy(commandInput = "") }
+                    sendEffect(TerminalEffect.ScrollToBottom)
+                } else if (currentState.runtimeState is RuntimeState.Ready) {
+                    val newSession = launchSession()
+                    newSession.writeCommand(input)
+                    updateState { copy(commandInput = "") }
+                }
+            }
+            is TerminalIntent.SendSpecialKey -> {
+                handleSpecialKey(intent.key)
+            }
+            is TerminalIntent.ToggleCtrl -> {
+                updateState { copy(isCtrlActive = !isCtrlActive) }
+            }
+            is TerminalIntent.ToggleAlt -> {
+                updateState { copy(isAltActive = !isAltActive) }
+            }
+            is TerminalIntent.ClearTerminal -> {
+                runtimeManager.sessionManager.getActiveSession()?.clear()
+                updateState { copy(transcriptLines = emptyList()) }
+            }
+            is TerminalIntent.CloseSession -> {
+                runtimeManager.sessionManager.closeSession()
+            }
+            is TerminalIntent.RetryInstallation -> {
+                viewModelScope.launch {
+                    runtimeManager.startInstallation(forceReinstall = true)
+                }
+            }
+        }
+    }
+
+    private fun handleSpecialKey(key: TerminalKey) {
+        val session = runtimeManager.sessionManager.getActiveSession() ?: return
+        if (currentState.isCtrlActive && key.sequence.isNotEmpty()) {
+            // Apply Ctrl modifier: send character masked with 0x1f
+            val firstByte = key.sequence[0]
+            val ctrlByte = (firstByte.toInt() and 0x1f).toByte()
+            session.writeRaw(byteArrayOf(ctrlByte))
+            updateState { copy(isCtrlActive = false) }
+        } else {
+            session.sendSpecialKey(key)
+        }
+    }
+
+    private fun launchSession(): TerminalSession {
+        return runtimeManager.launchTerminalSession()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sessionObserveJob?.cancel()
+    }
+}

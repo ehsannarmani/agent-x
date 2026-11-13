@@ -8,15 +8,25 @@ plugins {
 android {
     namespace = "com.example.aiagent"
     compileSdk = 37
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "com.example.aiagent"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 28
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86"))
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
     }
 
     buildTypes {
@@ -102,6 +112,10 @@ dependencies {
 
     // Timber Logging
     implementation(libs.timber)
+
+    // Archive & Compression (Rootfs extraction)
+    implementation(libs.apache.commons.compress)
+    implementation(libs.tukaani.xz)
 
     // Compose Icons (Tabler, Feather, Eva)
     implementation(libs.compose.icons.tabler)

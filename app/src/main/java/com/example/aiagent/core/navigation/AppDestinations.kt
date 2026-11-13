@@ -14,4 +14,7 @@ sealed interface AppRoute {
 
     @Serializable
     data object DesignCatalog : AppRoute
+
+    @Serializable
+    data object Terminal : AppRoute
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.designsystem.components.buttons.OutlinedButton
+import com.example.aiagent.core.designsystem.components.buttons.PrimaryButton
 import com.example.aiagent.core.designsystem.components.buttons.SecondaryButton
 import com.example.aiagent.core.designsystem.components.developer.IndicatorState
 import com.example.aiagent.core.designsystem.components.developer.InlineCode
@@ -39,6 +40,7 @@ fun MainScreen(
     configuredModels: List<ModelInfo>,
     onReconfigureProvider: () -> Unit,
     onOpenDesignCatalog: () -> Unit,
+    onOpenTerminal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -118,6 +120,45 @@ fun MainScreen(
                 }
             }
 
+            // Linux Runtime Infrastructure Card
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StatusIndicator(state = IndicatorState.Technical)
+                            Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                            Text(
+                                text = "Linux CLI Environment",
+                                style = AppTheme.typography.titleMedium,
+                                color = AppTheme.colors.textPrimary
+                            )
+                        }
+                        StatusBadge(
+                            text = "PRoot",
+                            type = StatusType.Accent
+                        )
+                    }
+
+                    Text(
+                        text = "Self-contained Debian GNU/Linux userspace running directly on Android without root access. Launch interactive Bash sessions with package management.",
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textSecondary
+                    )
+
+                    PrimaryButton(
+                        text = "Launch Linux Terminal",
+                        onClick = onOpenTerminal,
+                        fullWidth = true,
+                        leadingIcon = AppIcons.Terminal,
+                        trailingIcon = AppIcons.ArrowRight
+                    )
+                }
+            }
+
             SectionHeader(
                 title = "Environment Management",
                 subtitle = "Manage active provider connection or inspect design system"
@@ -171,7 +212,8 @@ fun MainScreenPreview() {
                 ModelInfo(id = "claude-3-5-sonnet", providerId = "openai")
             ),
             onReconfigureProvider = {},
-            onOpenDesignCatalog = {}
+            onOpenDesignCatalog = {},
+            onOpenTerminal = {}
         )
     }
 }
