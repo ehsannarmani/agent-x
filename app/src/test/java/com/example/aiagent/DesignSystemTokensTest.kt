@@ -1,0 +1,92 @@
+package com.example.aiagent
+
+import androidx.compose.ui.graphics.toArgb
+import com.example.aiagent.core.common.AppResult
+import com.example.aiagent.core.designsystem.color.BrandPrimary
+import com.example.aiagent.core.designsystem.color.DarkAppColors
+import com.example.aiagent.core.designsystem.color.LightAppColors
+import com.example.aiagent.core.designsystem.dimensions.AppSpacing
+import com.example.aiagent.core.designsystem.dimensions.DefaultAppDimensions
+import com.example.aiagent.core.designsystem.shapes.AppShapes
+import com.example.aiagent.core.designsystem.typography.DefaultAppTypography
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DesignSystemTokensTest {
+
+    @Test
+    fun brandColors_adhereToDesignSystemPalette() {
+        // Indigo Brand #6366F1
+        assertEquals(0xFF6366F1.toInt(), BrandPrimary.toArgb())
+
+        // Dark Theme Tokens
+        assertEquals(0xFF0B0D14.toInt(), DarkAppColors.background.toArgb())
+        assertEquals(0xFF151925.toInt(), DarkAppColors.surface.toArgb())
+        assertEquals(0xFF1B2130.toInt(), DarkAppColors.surfaceElevated.toArgb())
+        assertEquals(0xFF222A3A.toInt(), DarkAppColors.surfaceVariant.toArgb())
+        assertEquals(0xFF293246.toInt(), DarkAppColors.border.toArgb())
+        assertEquals(0xFF1D2533.toInt(), DarkAppColors.borderSubtle.toArgb())
+        assertEquals(0xFFF1F5F9.toInt(), DarkAppColors.textPrimary.toArgb())
+        assertTrue(DarkAppColors.isDark)
+
+        // Light Theme Tokens
+        assertEquals(0xFFF7F8FC.toInt(), LightAppColors.background.toArgb())
+        assertEquals(0xFFFFFFFF.toInt(), LightAppColors.surface.toArgb())
+        assertEquals(0xFF171B2A.toInt(), LightAppColors.textPrimary.toArgb())
+        assertFalse(LightAppColors.isDark)
+
+        // Contrast between background and surfaces
+        assertNotEquals(DarkAppColors.background, DarkAppColors.surface)
+        assertNotEquals(DarkAppColors.surface, DarkAppColors.surfaceElevated)
+    }
+
+    @Test
+    fun spacingScale_adheresTo4dpBaseGrid() {
+        val spacing = AppSpacing()
+        assertEquals(2f, spacing.xxs.value)
+        assertEquals(4f, spacing.xs.value)
+        assertEquals(8f, spacing.sm.value)
+        assertEquals(12f, spacing.md.value)
+        assertEquals(16f, spacing.lg.value)
+        assertEquals(20f, spacing.xl.value)
+        assertEquals(24f, spacing.xxl.value)
+        assertEquals(32f, spacing.section.value)
+        assertEquals(40f, spacing.sp40.value)
+        assertEquals(48f, spacing.sp48.value)
+        assertEquals(64f, spacing.sp64.value)
+    }
+
+    @Test
+    fun dimensions_provideAccessibleTouchTargets() {
+        val dimensions = DefaultAppDimensions
+        assertTrue(dimensions.minTouchTarget.value >= 48f)
+    }
+
+    @Test
+    fun typography_definesMonospaceDeveloperStyles() {
+        val typo = DefaultAppTypography
+        assertEquals(13f, typo.code.fontSize.value)
+        assertEquals(12f, typo.inlineCode.fontSize.value)
+        assertEquals(12f, typo.terminalOutput.fontSize.value)
+        assertEquals(12f, typo.filePath.fontSize.value)
+        assertEquals(11f, typo.technicalMetadata.fontSize.value)
+    }
+
+    @Test
+    fun appResult_handlesAllStateBranches() {
+        val success: AppResult<String> = AppResult.Success("Ready")
+        val error: AppResult<String> = AppResult.Error(IllegalArgumentException("Failed"))
+        val loading: AppResult<String> = AppResult.Loading
+
+        assertTrue(success is AppResult.Success)
+        assertEquals("Ready", (success as AppResult.Success).data)
+
+        assertTrue(error is AppResult.Error)
+        assertEquals("Failed", (error as AppResult.Error).message)
+
+        assertTrue(loading is AppResult.Loading)
+    }
+}
