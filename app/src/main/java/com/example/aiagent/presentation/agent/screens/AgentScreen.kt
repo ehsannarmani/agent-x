@@ -1,5 +1,8 @@
 package com.example.aiagent.presentation.agent.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +53,7 @@ import com.example.aiagent.core.agent.engine.AgentState
 import com.example.aiagent.core.designsystem.components.buttons.IconButton
 import com.example.aiagent.core.designsystem.components.developer.CodeBlock
 import com.example.aiagent.core.designsystem.components.developer.InlineCode
+import com.example.aiagent.core.designsystem.components.markdown.MarkdownContent
 import com.example.aiagent.core.designsystem.components.navigation.AppToolbar
 import com.example.aiagent.core.designsystem.components.status.StatusBadge
 import com.example.aiagent.core.designsystem.components.status.StatusType
@@ -69,6 +74,7 @@ import com.example.aiagent.presentation.agent.model.AgentUiState
 import com.example.aiagent.presentation.agent.model.FileOperationType
 import com.example.aiagent.presentation.agent.model.TimelineItem
 import com.example.aiagent.presentation.agent.model.ToolCardState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -114,6 +120,22 @@ fun AgentScreen(
     LaunchedEffect(isImeVisible) {
         if (isImeVisible && state.timelineItems.isNotEmpty()) {
             listState.animateScrollToItem(state.timelineItems.size - 1)
+        }
+    }
+
+    // Auto-scroll when new timeline items arrive
+    LaunchedEffect(state.timelineItems.size) {
+        if (state.timelineItems.isNotEmpty() && state.isAutoScrollEnabled) {
+            listState.animateScrollToItem(state.timelineItems.size - 1)
+        }
+    }
+
+    // Auto-scroll while assistant response is streaming
+    val lastItem = state.timelineItems.lastOrNull()
+    val streamingContentLength = (lastItem as? TimelineItem.AssistantMessage)?.content?.length ?: 0
+    LaunchedEffect(streamingContentLength) {
+        if (streamingContentLength > 0 && state.isAutoScrollEnabled && isScrolledToBottom) {
+            listState.scrollToItem(state.timelineItems.size - 1)
         }
     }
 
@@ -388,27 +410,54 @@ fun AgentScreen(
 
 @Composable
 private fun UserMessageItem(message: TimelineItem.UserMessage) {
+    val context = LocalContext.current
+    var isCopied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isCopied) {
+        if (isCopied) {
+            delay(2000)
+            isCopied = false
+        }
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.85f),
+            modifier = Modifier.fillMaxWidth(0.88f),
             shape = AppTheme.shapes.medium,
             color = AppTheme.colors.primary.copy(alpha = 0.15f),
             border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.4f))
         ) {
             Column(modifier = Modifier.padding(AppTheme.spacing.md)) {
-                Text(
-                    text = "YOU",
-                    style = AppTheme.typography.captionBold,
-                    color = AppTheme.colors.primary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "YOU",
+                        style = AppTheme.typography.captionBold,
+                        color = AppTheme.colors.primary
+                    )
+                    IconButton(
+                        icon = if (isCopied) AppIcons.Check else AppIcons.Copy,
+                        contentDescription = "Copy message",
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("User Prompt", message.content))
+                            isCopied = true
+                        },
+                        size = 28.dp,
+                        iconSize = 14.dp,
+                        tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textSecondary
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = message.content,
-                    style = AppTheme.typography.bodyMedium,
-                    color = AppTheme.colors.textPrimary
+                MarkdownContent(
+                    markdown = message.content,
+                    isSelectable = true
                 )
             }
         }
@@ -417,6 +466,16 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
 
 @Composable
 private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
+    val context = LocalContext.current
+    var isCopied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isCopied) {
+        if (isCopied) {
+            delay(2000)
+            isCopied = false
+        }
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start
@@ -433,24 +492,41 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "ASSISTANT",
-                        style = AppTheme.typography.captionBold,
-                        color = AppTheme.colors.accentCyan
-                    )
-                    if (message.isStreaming) {
-                        StatusBadge(
-                            text = "Streaming",
-                            type = StatusType.Accent,
-                            leadingDot = true
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
+                    ) {
+                        Text(
+                            text = "ASSISTANT",
+                            style = AppTheme.typography.captionBold,
+                            color = AppTheme.colors.accentCyan
                         )
+                        if (message.isStreaming) {
+                            StatusBadge(
+                                text = "Streaming",
+                                type = StatusType.Accent,
+                                leadingDot = true
+                            )
+                        }
                     }
+
+                    IconButton(
+                        icon = if (isCopied) AppIcons.Check else AppIcons.Copy,
+                        contentDescription = "Copy full response",
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Assistant Response", message.content))
+                            isCopied = true
+                        },
+                        size = 28.dp,
+                        iconSize = 14.dp,
+                        tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textSecondary
+                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = message.content,
-                    style = AppTheme.typography.bodyMedium,
-                    color = AppTheme.colors.textPrimary
+                MarkdownContent(
+                    markdown = message.content,
+                    isSelectable = true
                 )
             }
         }
