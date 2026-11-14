@@ -562,24 +562,47 @@ private fun resolveGuestFile(
     }
 
     if (workspace != null) {
+        val isInternalGuest = workspace.guestPath.startsWith("/root/workspaces") ||
+                workspace.guestPath.startsWith("/workspaces") ||
+                workspace.guestPath == "/workspace"
+
+        val ext4WorkspaceDir = if (isInternalGuest) {
+            val rel = if (workspace.guestPath == "/workspace") "root/workspaces/${workspace.id}" else workspace.guestPath.removePrefix("/")
+            File(rootfsDir, rel).apply { mkdirs() }
+        } else {
+            null
+        }
+
         // 1. Check workspace.guestPath
         val wsGuest = workspace.guestPath.trimEnd('/')
         if (effectiveGuest == wsGuest || effectiveGuest.startsWith("$wsGuest/")) {
             val relative = effectiveGuest.removePrefix(wsGuest).trimStart('/')
-            return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+            return if (ext4WorkspaceDir != null) {
+                if (relative.isEmpty()) ext4WorkspaceDir else File(ext4WorkspaceDir, relative)
+            } else {
+                if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+            }
         }
 
-        // 2. Check workspace.hostPath
+        // 2. Check /workspace alias
+        if (effectiveGuest == "/workspace" || effectiveGuest.startsWith("/workspace/")) {
+            val relative = effectiveGuest.removePrefix("/workspace").trimStart('/')
+            return if (ext4WorkspaceDir != null) {
+                if (relative.isEmpty()) ext4WorkspaceDir else File(ext4WorkspaceDir, relative)
+            } else {
+                if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+            }
+        }
+
+        // 3. Check workspace.hostPath
         val wsHost = workspace.hostPath.trimEnd('/')
         if (effectiveGuest == wsHost || effectiveGuest.startsWith("$wsHost/")) {
             val relative = effectiveGuest.removePrefix(wsHost).trimStart('/')
-            return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
-        }
-
-        // 3. Check /workspace alias
-        if (effectiveGuest == "/workspace" || effectiveGuest.startsWith("/workspace/")) {
-            val relative = effectiveGuest.removePrefix("/workspace").trimStart('/')
-            return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+            return if (ext4WorkspaceDir != null) {
+                if (relative.isEmpty()) ext4WorkspaceDir else File(ext4WorkspaceDir, relative)
+            } else {
+                if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+            }
         }
     }
 

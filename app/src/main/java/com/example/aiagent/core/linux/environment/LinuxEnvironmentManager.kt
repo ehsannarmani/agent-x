@@ -29,6 +29,7 @@ class DefaultLinuxEnvironmentManager : LinuxEnvironmentManager {
         env["USER"] = "root"
         env["LOGNAME"] = "root"
         env["PROOT_TMP_DIR"] = tempDir.absolutePath
+        env["npm_config_bin_links"] = "false"
 
         // Append profile-specific environment overrides
         env.putAll(profile.defaultEnvironment)

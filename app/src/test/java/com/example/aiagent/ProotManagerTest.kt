@@ -35,9 +35,11 @@ class ProotManagerTest {
         assertEquals(mockRootfs, cmd.workingDirectory)
 
         val args = cmd.arguments
-        // Must contain fake root and hardlink emulation
+        // Must contain fake root, hardlink emulation, sysvipc, and kill-on-exit
         assertTrue("-0 flag missing", args.contains("-0"))
         assertTrue("--link2symlink flag missing", args.contains("--link2symlink"))
+        assertTrue("--sysvipc flag missing", args.contains("--sysvipc"))
+        assertTrue("--kill-on-exit flag missing", args.contains("--kill-on-exit"))
 
         // Must bind guest rootfs
         val rIndex = args.indexOf("-r")
@@ -61,6 +63,7 @@ class ProotManagerTest {
         assertEquals("C.UTF-8", cmd.environment["LANG"])
         assertEquals("xterm-256color", cmd.environment["TERM"])
         assertEquals("/bin/bash", cmd.environment["SHELL"])
+        assertEquals("false", cmd.environment["npm_config_bin_links"])
     }
 
     @Test

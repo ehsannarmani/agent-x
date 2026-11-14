@@ -26,7 +26,9 @@ import com.example.aiagent.data.agent.remote.OkHttpLLMClient
 import com.example.aiagent.domain.agent.repository.AgentSessionRepository
 import com.example.aiagent.domain.agent.repository.AgentSessionRepositoryImpl
 import com.example.aiagent.core.workspace.DefaultStoragePermissionManager
+import com.example.aiagent.core.workspace.DefaultWorkspaceSyncManager
 import com.example.aiagent.core.workspace.StoragePermissionManager
+import com.example.aiagent.core.workspace.WorkspaceSyncManager
 import com.example.aiagent.data.workspace.repository.WorkspaceRepositoryImpl
 import com.example.aiagent.domain.workspace.repository.WorkspaceRepository
 import com.example.aiagent.presentation.agent.viewmodel.AgentViewModel
@@ -179,6 +181,7 @@ val appModule = module {
 
     // Storage Permission & Workspace Infrastructure
     single<StoragePermissionManager> { DefaultStoragePermissionManager(androidContext()) }
+    single<WorkspaceSyncManager> { DefaultWorkspaceSyncManager() }
 
     // Linux Runtime Infrastructure
     single<LinuxArchitectureDetector> { DefaultLinuxArchitectureDetector() }
@@ -200,7 +203,9 @@ val appModule = module {
     viewModel {
         TerminalViewModel(
             runtimeManager = get(),
-            workspaceRepository = get()
+            workspaceRepository = get(),
+            filesystemManager = get(),
+            workspaceSyncManager = get()
         )
     }
 
@@ -284,7 +289,8 @@ val appModule = module {
             runtimeManager = get(),
             filesystemManager = get(),
             prootManager = get(),
-            architectureDetector = get()
+            architectureDetector = get(),
+            workspaceSyncManager = get()
         )
     }
 

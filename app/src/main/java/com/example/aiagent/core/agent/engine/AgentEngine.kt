@@ -12,6 +12,8 @@ import com.example.aiagent.core.linux.architecture.LinuxArchitectureDetector
 import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
 import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
 import com.example.aiagent.core.linux.proot.ProotManager
+import com.example.aiagent.core.workspace.DefaultWorkspaceSyncManager
+import com.example.aiagent.core.workspace.WorkspaceSyncManager
 import com.example.aiagent.data.agent.remote.ChatCompletionRequestDto
 import com.example.aiagent.data.agent.remote.ChatMessageDto
 import com.example.aiagent.data.agent.remote.LLMClient
@@ -68,7 +70,8 @@ class DefaultAgentEngine(
     private val runtimeManager: LinuxRuntimeManager,
     private val filesystemManager: LinuxFilesystemManager,
     private val prootManager: ProotManager,
-    private val architectureDetector: LinuxArchitectureDetector
+    private val architectureDetector: LinuxArchitectureDetector,
+    private val workspaceSyncManager: WorkspaceSyncManager = DefaultWorkspaceSyncManager()
 ) : AgentEngine {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -152,7 +155,17 @@ class DefaultAgentEngine(
         }
 
         val capabilities = modelCapabilityRegistry.resolveCapabilities(modelId)
-        val activeProfile = runtimeManager.getActiveProfile()
+        val activeProfile = runtimeManager.getActiveProfile() ?: com.example.aiagent.core.linux.profile.RuntimeProfile.DEBIAN_ARM64
+        val rootfsDir = filesystemManager.getRootfsDir(activeProfile)
+
+        // Initial sync of host source files to guest ext4 workspace
+        if (workspace != null) {
+            try {
+                workspaceSyncManager.syncHostToGuest(workspace, rootfsDir)
+            } catch (e: Exception) {
+                Timber.w(e, "Initial syncHostToGuest failed for workspace: ${workspace.id}")
+            }
+        }
 
         // 1. Load existing session history or seed with system prompt
         val history = sessionRepository.getMessagesForSessionSync(sessionId).toMutableList()
@@ -375,6 +388,15 @@ class DefaultAgentEngine(
                             )
                         )
 
+                        // Sync changes back to host phone storage
+                        if (workspace != null) {
+                            try {
+                                workspaceSyncManager.syncGuestToHost(workspace, rootfsDir)
+                            } catch (e: Exception) {
+                                Timber.w(e, "Post-tool syncGuestToHost failed for workspace: ${workspace.id}")
+                            }
+                        }
+
                         // Save tool response
                         val toolResponseMsg = ChatMessageDto(
                             role = "tool",
@@ -405,6 +427,14 @@ class DefaultAgentEngine(
             val errorMsg = t.localizedMessage ?: "Unknown execution error"
             emitEvent(AgentEvent.AgentFailed(errorMsg))
             sessionRepository.updateSessionStatus(sessionId, "FAILED")
+        } finally {
+            if (workspace != null) {
+                try {
+                    workspaceSyncManager.syncGuestToHost(workspace, rootfsDir)
+                } catch (e: Exception) {
+                    Timber.w(e, "Final syncGuestToHost failed for workspace: ${workspace.id}")
+                }
+            }
         }
     }
 

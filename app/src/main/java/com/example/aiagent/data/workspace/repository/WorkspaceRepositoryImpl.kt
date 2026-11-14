@@ -61,10 +61,10 @@ class WorkspaceRepositoryImpl(
         val dir = File(hostPath).apply { mkdirs() }
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
-        val effectiveGuestPath = if (!guestPath.isNullOrBlank() && guestPath != "/workspace") {
+        val effectiveGuestPath = if (!guestPath.isNullOrBlank() && guestPath != "/workspace" && guestPath != hostPath) {
             guestPath
         } else {
-            dir.absolutePath
+            "/root/workspaces/$id"
         }
         val entity = WorkspaceEntity(
             id = id,
@@ -117,7 +117,7 @@ class WorkspaceRepositoryImpl(
             id = "default",
             name = "Default Project",
             hostPath = defaultDir.absolutePath,
-            guestPath = defaultDir.absolutePath,
+            guestPath = "/root/workspaces/default",
             createdAt = System.currentTimeMillis(),
             lastOpenedAt = System.currentTimeMillis()
         )
@@ -129,8 +129,8 @@ class WorkspaceRepositoryImpl(
 
     private fun WorkspaceEntity.toDomain(): Workspace {
         val file = File(hostPath)
-        val effectiveGuestPath = if (guestPath.isBlank() || guestPath == "/workspace") {
-            hostPath
+        val effectiveGuestPath = if (guestPath.isBlank() || guestPath == "/workspace" || guestPath == hostPath || guestPath.startsWith("/storage/")) {
+            "/root/workspaces/$id"
         } else {
             guestPath
         }

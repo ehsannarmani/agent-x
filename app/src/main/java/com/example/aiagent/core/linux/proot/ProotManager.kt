@@ -88,15 +88,21 @@ class DefaultProotManager(
         // 2. Emulate hard links via symlinks (essential for dpkg, apt, and package installations on Android)
         args.add("--link2symlink")
 
-        // 3. Set root directory
+        // 3. Emulate System V IPC (shared memory, semaphores, message queues)
+        args.add("--sysvipc")
+
+        // 4. Kill all background tracees/subprocesses when execution terminates
+        args.add("--kill-on-exit")
+
+        // 5. Set root directory
         args.add("-r")
         args.add(rootfsDir.absolutePath)
 
-        // 4. Set working directory
+        // 6. Set working directory
         args.add("-w")
         args.add(guestWorkDir)
 
-        // 5. Standard Linux system bindings
+        // 7. Standard Linux system bindings
         args.add("-b")
         args.add("/dev")
         args.add("-b")
@@ -104,11 +110,11 @@ class DefaultProotManager(
         args.add("-b")
         args.add("/sys")
 
-        // 6. Shared memory and temporary storage bindings
+        // 8. Shared memory and temporary storage bindings
         args.add("-b")
         args.add("${shmDir.absolutePath}:/dev/shm")
 
-        // 7. Dynamic Shared Storage Bind Mounts (/storage/shared, /sdcard, and host shared path)
+        // 9. Dynamic Shared Storage Bind Mounts (/storage/shared, /sdcard, and host shared path)
         if (storagePermissionManager?.hasAllFilesAccess() == true) {
             val sharedRoot = storagePermissionManager.getSharedStorageRoot()
             if (sharedRoot.exists() && sharedRoot.canRead()) {
@@ -128,19 +134,45 @@ class DefaultProotManager(
             }
         }
 
-        // 8. Active Workspace Bind Mount
+        // 10. Active Workspace Configuration & Mounts
         if (workspace != null) {
             val hostWorkspaceDir = File(workspace.hostPath).apply { mkdirs() }
-            File(rootfsDir, workspace.guestPath.removePrefix("/")).mkdirs()
-            args.add("-b")
-            args.add("${hostWorkspaceDir.absolutePath}:${workspace.guestPath}")
+            val isInternalGuestPath = workspace.guestPath.startsWith("/root/workspaces") ||
+                    workspace.guestPath.startsWith("/workspaces") ||
+                    workspace.guestPath == "/workspace"
 
-            if (workspace.guestPath != "/workspace") {
+            if (isInternalGuestPath) {
+                // Workspace runs natively on ext4 inside rootfs
+                val internalRelPath = if (workspace.guestPath == "/workspace") {
+                    "root/workspaces/${workspace.id}"
+                } else {
+                    workspace.guestPath.removePrefix("/")
+                }
+                val guestWorkspaceDir = File(rootfsDir, internalRelPath).apply { mkdirs() }
+
+                // Bind the internal ext4 directory to /workspace alias
+                File(rootfsDir, "workspace").mkdirs()
+                args.add("-b")
+                args.add("${guestWorkspaceDir.absolutePath}:/workspace")
+
+                // Mount host directory to its exact path so host references work
+                if (!hostWorkspaceDir.absolutePath.startsWith(rootfsDir.absolutePath)) {
+                    File(rootfsDir, hostWorkspaceDir.absolutePath.removePrefix("/")).mkdirs()
+                    args.add("-b")
+                    args.add("${hostWorkspaceDir.absolutePath}:${hostWorkspaceDir.absolutePath}")
+                }
+                Timber.d("Internal ext4 workspace prepared: ${guestWorkspaceDir.absolutePath} -> /workspace (Host mirror: ${hostWorkspaceDir.absolutePath})")
+            } else {
+                // Custom external guest mount
+                File(rootfsDir, workspace.guestPath.removePrefix("/")).mkdirs()
+                args.add("-b")
+                args.add("${hostWorkspaceDir.absolutePath}:${workspace.guestPath}")
+
                 File(rootfsDir, "workspace").mkdirs()
                 args.add("-b")
                 args.add("${hostWorkspaceDir.absolutePath}:/workspace")
+                Timber.d("Mounted custom workspace: ${hostWorkspaceDir.absolutePath} -> ${workspace.guestPath}")
             }
-            Timber.d("Mounted workspace: ${hostWorkspaceDir.absolutePath} -> ${workspace.guestPath}")
         }
 
         // 9. Append target command and arguments

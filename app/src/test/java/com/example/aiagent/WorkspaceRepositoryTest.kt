@@ -49,8 +49,7 @@ class WorkspaceRepositoryTest {
         assertNotNull(defaultWs)
         assertEquals("default", defaultWs.id)
         assertEquals("Default Project", defaultWs.name)
-        val expectedDefaultDir = File(mockProjectsDir, "Default-Project").absolutePath
-        assertEquals(expectedDefaultDir, defaultWs.guestPath)
+        assertEquals("/root/workspaces/default", defaultWs.guestPath)
         coVerify { agentDao.insertOrUpdateWorkspace(any()) }
     }
 
@@ -78,7 +77,9 @@ class WorkspaceRepositoryTest {
 
         assertEquals(2, result.size)
         assertEquals("Project Alpha", result[0].name)
+        assertEquals("/root/workspaces/ws_1", result[0].guestPath)
         assertEquals("Project Beta", result[1].name)
+        assertEquals("/root/workspaces/ws_2", result[1].guestPath)
     }
 
     @Test
@@ -88,7 +89,7 @@ class WorkspaceRepositoryTest {
 
         assertEquals("Custom Project", created.name)
         assertEquals(targetDir.absolutePath, created.hostPath)
-        assertEquals(targetDir.absolutePath, created.guestPath)
+        assertEquals("/root/workspaces/${created.id}", created.guestPath)
         coVerify { agentDao.insertOrUpdateWorkspace(match { it.name == "Custom Project" && it.hostPath == targetDir.absolutePath }) }
     }
 

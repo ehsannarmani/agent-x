@@ -1,10 +1,12 @@
 package com.example.aiagent.presentation.terminal.viewmodel
 
 import androidx.lifecycle.viewModelScope
+import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
 import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
 import com.example.aiagent.core.linux.manager.RuntimeState
 import com.example.aiagent.core.linux.terminal.TerminalKey
 import com.example.aiagent.core.linux.terminal.TerminalSession
+import com.example.aiagent.core.workspace.WorkspaceSyncManager
 import com.example.aiagent.domain.workspace.repository.WorkspaceRepository
 import com.example.aiagent.presentation.common.BaseViewModel
 import com.example.aiagent.presentation.terminal.model.TerminalEffect
@@ -16,7 +18,9 @@ import kotlinx.coroutines.launch
 
 class TerminalViewModel(
     private val runtimeManager: LinuxRuntimeManager,
-    private val workspaceRepository: WorkspaceRepository? = null
+    private val workspaceRepository: WorkspaceRepository? = null,
+    private val filesystemManager: LinuxFilesystemManager? = null,
+    private val workspaceSyncManager: WorkspaceSyncManager? = null
 ) : BaseViewModel<TerminalUiState, TerminalIntent, TerminalEffect>(TerminalUiState()) {
 
     private var sessionObserveJob: Job? = null
@@ -164,6 +168,15 @@ class TerminalViewModel(
                 runCatching { workspaceRepository?.getActiveWorkspace() }.getOrNull()
             }
         }
+        if (ws != null && workspaceSyncManager != null && filesystemManager != null) {
+            val profile = runtimeManager.getActiveProfile() ?: com.example.aiagent.core.linux.profile.RuntimeProfile.DEBIAN_ARM64
+            val rootfsDir = filesystemManager.getRootfsDir(profile)
+            try {
+                workspaceSyncManager.syncHostToGuest(ws, rootfsDir)
+            } catch (e: Exception) {
+                timber.log.Timber.w(e, "Terminal launch syncHostToGuest failed")
+            }
+        }
         val workDir = targetWorkDir ?: ws?.guestPath ?: "/workspace"
         return runtimeManager.launchTerminalSession(
             workspace = ws,
@@ -174,5 +187,20 @@ class TerminalViewModel(
     override fun onCleared() {
         super.onCleared()
         sessionObserveJob?.cancel()
+        if (workspaceSyncManager != null && filesystemManager != null) {
+            kotlinx.coroutines.runBlocking {
+                val ws = targetWorkspaceId?.let { workspaceRepository?.getWorkspaceById(it) }
+                    ?: workspaceRepository?.getActiveWorkspace()
+                if (ws != null) {
+                    val profile = runtimeManager.getActiveProfile() ?: com.example.aiagent.core.linux.profile.RuntimeProfile.DEBIAN_ARM64
+                    val rootfsDir = filesystemManager.getRootfsDir(profile)
+                    try {
+                        workspaceSyncManager.syncGuestToHost(ws, rootfsDir)
+                    } catch (e: Exception) {
+                        timber.log.Timber.w(e, "Terminal onCleared syncGuestToHost failed")
+                    }
+                }
+            }
+        }
     }
 }

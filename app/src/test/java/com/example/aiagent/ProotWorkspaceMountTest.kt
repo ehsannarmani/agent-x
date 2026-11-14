@@ -60,8 +60,13 @@ class ProotWorkspaceMountTest {
 
         val args = cmd.arguments
 
-        // Check workspace bind mount
-        val expectedWsBind = "${mockHostWorkspace.absolutePath}:/workspace"
+        // Check essential flags
+        assertTrue(args.contains("--sysvipc"))
+        assertTrue(args.contains("--kill-on-exit"))
+
+        // Check ext4 workspace alias bind mount
+        val ext4Dir = File(mockRootfs, "root/workspaces/ws_test")
+        val expectedWsBind = "${ext4Dir.absolutePath}:/workspace"
         val bIndex = args.indexOf(expectedWsBind)
         assertTrue("Missing workspace bind mount $expectedWsBind", bIndex != -1 && args[bIndex - 1] == "-b")
 
@@ -148,5 +153,31 @@ class ProotWorkspaceMountTest {
         val wIndex = args.indexOf("-w")
         assertTrue("-w flag missing", wIndex != -1)
         assertEquals("/root", args[wIndex + 1])
+    }
+
+    @Test
+    fun buildProotCommand_nativeExt4WorkspaceMountsInternalExt4Dir() {
+        val workspace = Workspace(
+            id = "ws_ext4",
+            name = "My Ext4 App",
+            hostPath = mockHostWorkspace.absolutePath,
+            guestPath = "/root/workspaces/ws_ext4"
+        )
+
+        val cmd = prootManager.buildInteractiveShellCommand(
+            profile = RuntimeProfile.DEBIAN_ARM64,
+            workspace = workspace
+        )
+
+        val args = cmd.arguments
+        assertTrue(args.contains("--sysvipc"))
+        assertTrue(args.contains("--kill-on-exit"))
+
+        val expectedExt4Dir = File(mockRootfs, "root/workspaces/ws_ext4").absolutePath
+        val expectedAliasBind = "$expectedExt4Dir:/workspace"
+        assertTrue("Missing ext4 /workspace bind $expectedAliasBind", args.contains(expectedAliasBind))
+
+        val wIndex = args.indexOf("-w")
+        assertEquals("/root/workspaces/ws_ext4", args[wIndex + 1])
     }
 }
