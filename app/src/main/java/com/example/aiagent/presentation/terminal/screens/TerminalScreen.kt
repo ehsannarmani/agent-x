@@ -122,7 +122,6 @@ fun TerminalScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(AppTheme.colors.surface)
-                    .navigationBarsPadding()
             ) {
                 AppDivider()
 

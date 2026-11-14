@@ -45,7 +45,7 @@ fun AppToolbar(
     onNavigationClick: (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit)? = null,
     showBottomDivider: Boolean = true,
-    windowInsets: WindowInsets = WindowInsets.statusBars
+    windowInsets: WindowInsets = WindowInsets(0.dp)
 ) {
     Column(
         modifier = modifier

@@ -49,7 +49,8 @@ class WorkspaceRepositoryTest {
         assertNotNull(defaultWs)
         assertEquals("default", defaultWs.id)
         assertEquals("Default Project", defaultWs.name)
-        assertEquals("/workspace", defaultWs.guestPath)
+        val expectedDefaultDir = File(mockProjectsDir, "Default-Project").absolutePath
+        assertEquals(expectedDefaultDir, defaultWs.guestPath)
         coVerify { agentDao.insertOrUpdateWorkspace(any()) }
     }
 
@@ -87,8 +88,18 @@ class WorkspaceRepositoryTest {
 
         assertEquals("Custom Project", created.name)
         assertEquals(targetDir.absolutePath, created.hostPath)
-        assertEquals("/workspace", created.guestPath)
+        assertEquals(targetDir.absolutePath, created.guestPath)
         coVerify { agentDao.insertOrUpdateWorkspace(match { it.name == "Custom Project" && it.hostPath == targetDir.absolutePath }) }
+    }
+
+    @Test
+    fun createWorkspace_withExplicitGuestPath_preservesCustomMount() = runBlocking {
+        val targetDir = File(mockProjectsDir, "custom_project_2")
+        val created = repository.createWorkspace("Custom Project 2", targetDir.absolutePath, "/custom/mount")
+
+        assertEquals("Custom Project 2", created.name)
+        assertEquals(targetDir.absolutePath, created.hostPath)
+        assertEquals("/custom/mount", created.guestPath)
     }
 
     @Test

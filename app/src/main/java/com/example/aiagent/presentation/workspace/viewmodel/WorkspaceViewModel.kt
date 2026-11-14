@@ -1,5 +1,6 @@
 package com.example.aiagent.presentation.workspace.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.example.aiagent.core.workspace.StoragePermissionManager
 import com.example.aiagent.domain.agent.repository.AgentSessionRepository
@@ -32,7 +33,7 @@ class WorkspaceViewModel(
         checkPermission()
         observeWorkspacesAndSessions()
         observeActiveWorkspace()
-        ensureInitialWorkspace()
+        cleanupLegacyDefaultWorkspace()
     }
 
     private fun checkPermission() {
@@ -46,12 +47,18 @@ class WorkspaceViewModel(
         }
     }
 
-    private fun ensureInitialWorkspace() {
+    private fun cleanupLegacyDefaultWorkspace() {
         viewModelScope.launch {
             try {
-                workspaceRepository.ensureDefaultWorkspace()
+                val legacyDefault = workspaceRepository.getWorkspaceById("default")
+                if (legacyDefault != null && legacyDefault.name == "Default Project") {
+                    val sessions = sessionRepository.getSessionsForWorkspace("default").firstOrNull()
+                    if (sessions.isNullOrEmpty()) {
+                        workspaceRepository.deleteWorkspace("default")
+                    }
+                }
             } catch (e: Exception) {
-                Timber.e(e, "Failed to ensure default workspace")
+                Timber.w(e, "Could not clean up legacy default workspace")
             }
         }
     }
@@ -117,15 +124,49 @@ class WorkspaceViewModel(
             }
 
             is WorkspaceIntent.OpenCreateDialog -> {
-                updateState { copy(showCreateDialog = true) }
+                updateState {
+                    copy(
+                        showCreateDialog = true,
+                        selectedDirectoryPath = null,
+                        proposedWorkspaceName = ""
+                    )
+                }
             }
 
             is WorkspaceIntent.DismissCreateDialog -> {
-                updateState { copy(showCreateDialog = false) }
+                updateState {
+                    copy(
+                        showCreateDialog = false,
+                        selectedDirectoryPath = null,
+                        proposedWorkspaceName = ""
+                    )
+                }
+            }
+
+            is WorkspaceIntent.SelectDirectoryUri -> {
+                try {
+                    val uri = Uri.parse(intent.uriString)
+                    val resolvedPath = storagePermissionManager.resolveUriToPath(uri)
+                    if (resolvedPath != null) {
+                        val folder = File(resolvedPath)
+                        updateState {
+                            copy(
+                                selectedDirectoryPath = resolvedPath,
+                                proposedWorkspaceName = folder.name.ifBlank { "my-project" },
+                                showCreateDialog = true
+                            )
+                        }
+                    } else {
+                        sendEffect(WorkspaceEffect.ShowToast("Could not resolve path from selected directory"))
+                    }
+                } catch (e: Exception) {
+                    Timber.e(e, "Error processing selected directory")
+                    sendEffect(WorkspaceEffect.ShowToast("Error selecting directory: ${e.message}"))
+                }
             }
 
             is WorkspaceIntent.CreateWorkspace -> {
-                createNewWorkspace(intent.name, intent.customPath)
+                createNewWorkspace(intent.name, intent.hostPath)
             }
 
             is WorkspaceIntent.OpenRenameDialog -> {
@@ -170,7 +211,7 @@ class WorkspaceViewModel(
         }
     }
 
-    private fun createNewWorkspace(name: String, customPath: String?) {
+    private fun createNewWorkspace(name: String, hostPath: String?) {
         val trimmedName = name.trim()
         if (trimmedName.isBlank()) {
             updateState { copy(error = "Workspace name cannot be empty") }
@@ -179,8 +220,8 @@ class WorkspaceViewModel(
 
         viewModelScope.launch {
             try {
-                val hostDir = if (!customPath.isNullOrBlank()) {
-                    File(customPath.trim())
+                val hostDir = if (!hostPath.isNullOrBlank()) {
+                    File(hostPath.trim())
                 } else {
                     val sanitizedName = trimmedName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                     File(storagePermissionManager.getDefaultProjectsDir(), sanitizedName)
@@ -192,11 +233,30 @@ class WorkspaceViewModel(
 
                 val newWs = workspaceRepository.createWorkspace(
                     name = trimmedName,
-                    hostPath = hostDir.absolutePath
+                    hostPath = hostDir.absolutePath,
+                    guestPath = hostDir.absolutePath
                 )
                 workspaceRepository.setActiveWorkspace(newWs.id)
-                updateState { copy(showCreateDialog = false) }
-                sendEffect(WorkspaceEffect.ShowToast("Created workspace '${newWs.name}'"))
+                updateState {
+                    copy(
+                        showCreateDialog = false,
+                        selectedDirectoryPath = null,
+                        proposedWorkspaceName = ""
+                    )
+                }
+                val config = providerRepository.getActiveProviderConfig().firstOrNull()
+                val providerId = config?.id ?: "custom_openai"
+                val models = modelRepository.getConfiguredModels(providerId).firstOrNull()
+                val modelId = models?.firstOrNull()?.id ?: "default-model"
+
+                val session = sessionRepository.createSession(
+                    workspaceId = newWs.id,
+                    providerId = providerId,
+                    modelId = modelId,
+                    title = "Initial Conversation",
+                    workingDirectory = newWs.guestPath
+                )
+                sendEffect(WorkspaceEffect.NavigateToConversation(newWs.id, session.id))
             } catch (e: Exception) {
                 Timber.e(e, "Failed to create workspace")
                 updateState { copy(error = "Failed to create workspace: ${e.message}") }
@@ -263,12 +323,15 @@ class WorkspaceViewModel(
                 val modelId = models?.firstOrNull()?.id ?: "gpt-4o"
                 val sessionTitle = title?.takeIf { it.isNotBlank() } ?: "Conversation ${System.currentTimeMillis() % 1000}"
 
+                val ws = workspaceRepository.getWorkspaceById(workspaceId)
+                val workDir = ws?.guestPath ?: "/workspace"
+
                 val session = sessionRepository.createSession(
                     workspaceId = workspaceId,
                     providerId = providerId,
                     modelId = modelId,
                     title = sessionTitle,
-                    workingDirectory = "/workspace"
+                    workingDirectory = workDir
                 )
                 sendEffect(WorkspaceEffect.NavigateToConversation(workspaceId, session.id))
             } catch (e: Exception) {

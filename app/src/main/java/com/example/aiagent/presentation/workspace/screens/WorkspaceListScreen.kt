@@ -1,5 +1,8 @@
 package com.example.aiagent.presentation.workspace.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,10 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.designsystem.components.buttons.DestructiveButton
 import com.example.aiagent.core.designsystem.components.buttons.IconButton
-import com.example.aiagent.core.designsystem.components.buttons.OutlinedButton
 import com.example.aiagent.core.designsystem.components.buttons.PrimaryButton
 import com.example.aiagent.core.designsystem.components.buttons.SecondaryButton
 import com.example.aiagent.core.designsystem.components.buttons.TextButton
@@ -55,14 +59,27 @@ import com.example.aiagent.presentation.workspace.model.WorkspaceUiState
 fun WorkspaceListScreen(
     state: WorkspaceUiState,
     onIntent: (WorkspaceIntent) -> Unit,
-    onNavigateBack: () -> Unit,
-    onOpenWorkspaceDetail: (String) -> Unit,
-    onOpenTerminal: (workspaceId: String, workDir: String) -> Unit,
+    onOpenWorkspace: (workspaceId: String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var newWorkspaceName by remember { mutableStateOf("") }
-    var newWorkspaceCustomPath by remember { mutableStateOf("") }
     var renameWorkspaceName by remember { mutableStateOf("") }
+
+    val directoryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onIntent(WorkspaceIntent.SelectDirectoryUri(uri.toString()))
+        }
+    }
+
+    LaunchedEffect(state.proposedWorkspaceName) {
+        if (state.proposedWorkspaceName.isNotBlank()) {
+            newWorkspaceName = state.proposedWorkspaceName
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -70,19 +87,25 @@ fun WorkspaceListScreen(
         topBar = {
             AppToolbar(
                 title = "Workspaces",
-                navigationIcon = AppIcons.ArrowLeft,
-                onNavigationClick = onNavigateBack,
+                navigationIcon = if (onNavigateBack != null) AppIcons.ArrowLeft else null,
+                onNavigationClick = onNavigateBack ?: {},
                 navigationIconContentDescription = "Back",
                 actions = {
-                    IconButton(
-                        icon = AppIcons.Plus,
-                        contentDescription = "New Workspace",
-                        onClick = {
-                            newWorkspaceName = ""
-                            newWorkspaceCustomPath = ""
-                            onIntent(WorkspaceIntent.OpenCreateDialog)
-                        }
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            icon = AppIcons.Plus,
+                            contentDescription = "New Workspace",
+                            onClick = {
+                                newWorkspaceName = ""
+                                directoryPickerLauncher.launch(null)
+                            }
+                        )
+                        IconButton(
+                            icon = AppIcons.Settings,
+                            contentDescription = "Settings",
+                            onClick = onOpenSettings
+                        )
+                    }
                 }
             )
         }
@@ -94,7 +117,7 @@ fun WorkspaceListScreen(
             contentPadding = PaddingValues(AppTheme.spacing.lg),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
         ) {
-            // 1. Storage Permission Banner if not granted
+            // 1. Storage Permission Alert if needed
             if (!state.hasStoragePermission) {
                 item(key = "permission_banner") {
                     AppCard(
@@ -118,7 +141,7 @@ fun WorkspaceListScreen(
                                 )
                             }
                             Text(
-                                text = "To bind project directories directly to the Linux PRoot environment at /workspace without copying or staging files, the app needs All Files Access permission.",
+                                text = "To bind project directories directly to the Linux PRoot environment at /workspace without copying or staging files, please grant All Files Access permission.",
                                 style = AppTheme.typography.bodySmall,
                                 color = AppTheme.colors.textSecondary
                             )
@@ -133,143 +156,65 @@ fun WorkspaceListScreen(
                 }
             }
 
-            // 2. Active Workspace Overview
-            item(key = "active_workspace_card") {
-                val active = state.activeWorkspace
-                AppCard(
-                    borderColor = if (active != null) AppTheme.colors.primary else AppTheme.colors.borderSubtle,
-                    backgroundColor = AppTheme.colors.surface
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Folder,
-                                    contentDescription = null,
-                                    tint = AppTheme.colors.primary
-                                )
-                                Text(
-                                    text = "Active Workspace",
-                                    style = AppTheme.typography.caption,
-                                    color = AppTheme.colors.primary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            StatusBadge(
-                                text = active?.name ?: "No Workspace Active",
-                                type = if (active != null) StatusType.Success else StatusType.Neutral
-                            )
-                        }
-
-                        if (active != null) {
-                            Text(
-                                text = active.name,
-                                style = AppTheme.typography.titleLarge,
-                                color = AppTheme.colors.textPrimary
-                            )
-                            Text(
-                                text = "Host Path: ${active.hostPath}",
-                                style = AppTheme.typography.filePath,
-                                color = AppTheme.colors.textSecondary
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "PRoot Mount:",
-                                    style = AppTheme.typography.bodySmall,
-                                    color = AppTheme.colors.textTertiary
-                                )
-                                InlineCode(code = active.guestPath)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
-                            ) {
-                                PrimaryButton(
-                                    text = "Open Conversations",
-                                    onClick = { onOpenWorkspaceDetail(active.id) },
-                                    modifier = Modifier.weight(1f),
-                                    leadingIcon = AppIcons.Command
-                                )
-                                OutlinedButton(
-                                    text = "Terminal",
-                                    onClick = { onOpenTerminal(active.id, active.guestPath) },
-                                    leadingIcon = AppIcons.Terminal
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = "Select or create a workspace below to bind with PRoot and AI conversations.",
-                                style = AppTheme.typography.bodySmall,
-                                color = AppTheme.colors.textSecondary
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3. Workspaces Section Header
-            item(key = "section_header") {
-                SectionHeader(
-                    title = "Available Workspaces",
-                    subtitle = "${state.workspaces.size} configured project directories"
-                )
-            }
-
-            // 4. Workspace List
+            // 2. Workspaces List or Empty State
             if (state.workspaces.isEmpty()) {
-                item(key = "empty_state") {
-                    AppCard {
+                item(key = "empty_workspaces") {
+                    AppCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = AppTheme.spacing.xl)
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(AppTheme.spacing.lg),
+                                .padding(AppTheme.spacing.xl),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
+                            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
                         ) {
                             Icon(
                                 imageVector = AppIcons.Folder,
                                 contentDescription = null,
-                                tint = AppTheme.colors.textTertiary,
-                                modifier = Modifier.height(48.dp)
+                                tint = AppTheme.colors.primary,
+                                modifier = Modifier.height(56.dp)
                             )
                             Text(
-                                text = "No Workspaces Found",
-                                style = AppTheme.typography.titleMedium,
+                                text = "No Workspaces Created Yet",
+                                style = AppTheme.typography.titleLarge,
                                 color = AppTheme.colors.textPrimary
                             )
                             Text(
-                                text = "Create a workspace to authorize the AI agent to edit files and run commands in your project folder.",
-                                style = AppTheme.typography.bodySmall,
-                                color = AppTheme.colors.textSecondary
+                                text = "You haven't created any workspaces yet. To begin developing with the AI agent, create a workspace or select a project directory on your device.",
+                                style = AppTheme.typography.bodyMedium,
+                                color = AppTheme.colors.textSecondary,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
                             )
-                            SecondaryButton(
-                                text = "Create Workspace",
-                                onClick = { onIntent(WorkspaceIntent.OpenCreateDialog) },
-                                leadingIcon = AppIcons.Plus
+                            Spacer(modifier = Modifier.height(AppTheme.spacing.sm))
+                            PrimaryButton(
+                                text = "Choose Project Directory",
+                                onClick = {
+                                    newWorkspaceName = ""
+                                    directoryPickerLauncher.launch(null)
+                                },
+                                leadingIcon = AppIcons.Folder
                             )
                         }
                     }
                 }
             } else {
+                item(key = "header_projects") {
+                    SectionHeader(
+                        title = "Your Projects",
+                        subtitle = "Select a workspace to open the AI developer agent"
+                    )
+                }
+
                 items(
                     items = state.workspaces,
                     key = { it.id }
                 ) { item ->
-                    WorkspaceListItemCard(
+                    WorkspaceCard(
                         item = item,
-                        onOpen = { onOpenWorkspaceDetail(item.id) },
-                        onSelectActive = { onIntent(WorkspaceIntent.SelectWorkspace(item.id)) },
-                        onOpenTerminal = { onOpenTerminal(item.id, item.guestPath) },
+                        onClick = { onOpenWorkspace(item.id) },
                         onRename = {
                             val ws = Workspace(
                                 id = item.id,
@@ -319,23 +264,60 @@ fun WorkspaceListScreen(
                         color = AppTheme.colors.textPrimary
                     )
                     Text(
-                        text = "Specify a name for your project. A dedicated folder will be created on shared device storage.",
+                        text = "Specify a name for your project and select its working directory from your device.",
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textSecondary
                     )
+
+                    AppCard(
+                        borderColor = AppTheme.colors.borderSubtle,
+                        backgroundColor = AppTheme.colors.surfaceVariant
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(AppTheme.spacing.md),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Folder,
+                                    contentDescription = null,
+                                    tint = AppTheme.colors.primary
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Project Directory",
+                                        style = AppTheme.typography.captionBold,
+                                        color = AppTheme.colors.textSecondary
+                                    )
+                                    Text(
+                                        text = state.selectedDirectoryPath ?: "${state.defaultSharedDir}/${newWorkspaceName.ifBlank { "my-project" }}",
+                                        style = AppTheme.typography.filePath,
+                                        color = AppTheme.colors.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
+                            SecondaryButton(
+                                text = "Browse",
+                                onClick = { directoryPickerLauncher.launch(null) }
+                            )
+                        }
+                    }
 
                     AppTextField(
                         value = newWorkspaceName,
                         onValueChange = { newWorkspaceName = it },
                         label = "Project Name",
-                        placeholder = "my-mobile-app"
-                    )
-
-                    AppTextField(
-                        value = newWorkspaceCustomPath,
-                        onValueChange = { newWorkspaceCustomPath = it },
-                        label = "Custom Path (Optional)",
-                        placeholder = "${state.defaultSharedDir}/<project_name>"
+                        placeholder = "my-awesome-app"
                     )
 
                     Row(
@@ -349,12 +331,12 @@ fun WorkspaceListScreen(
                         )
                         Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                         PrimaryButton(
-                            text = "Create",
+                            text = "Create & Open",
                             onClick = {
                                 onIntent(
                                     WorkspaceIntent.CreateWorkspace(
                                         name = newWorkspaceName,
-                                        customPath = newWorkspaceCustomPath.takeIf { it.isNotBlank() }
+                                        hostPath = state.selectedDirectoryPath
                                     )
                                 )
                             },
@@ -441,7 +423,7 @@ fun WorkspaceListScreen(
                         color = AppTheme.colors.textPrimary
                     )
                     Text(
-                        text = "Are you sure you want to remove '${state.workspaceToActOn.name}' from your workspaces? Project files on your device storage will not be deleted.",
+                        text = "Are you sure you want to remove '${state.workspaceToActOn.name}' from your workspaces? Project files on your device storage will remain untouched.",
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textSecondary
                     )
@@ -470,17 +452,16 @@ fun WorkspaceListScreen(
 }
 
 @Composable
-fun WorkspaceListItemCard(
+fun WorkspaceCard(
     item: WorkspaceItemUiState,
-    onOpen: () -> Unit,
-    onSelectActive: () -> Unit,
-    onOpenTerminal: () -> Unit,
+    onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     AppCard(
         modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
         borderColor = if (item.isActive) AppTheme.colors.primary else AppTheme.colors.borderSubtle
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
@@ -491,7 +472,8 @@ fun WorkspaceListItemCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = AppIcons.Folder,
@@ -501,7 +483,8 @@ fun WorkspaceListItemCard(
                     Text(
                         text = item.name,
                         style = AppTheme.typography.titleMedium,
-                        color = AppTheme.colors.textPrimary
+                        color = AppTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -515,6 +498,16 @@ fun WorkspaceListItemCard(
                     StatusBadge(
                         text = "${item.conversationCount} chats",
                         type = StatusType.Neutral
+                    )
+                    IconButton(
+                        icon = AppIcons.Code,
+                        contentDescription = "Rename",
+                        onClick = onRename
+                    )
+                    IconButton(
+                        icon = AppIcons.Trash,
+                        contentDescription = "Delete",
+                        onClick = onDelete
                     )
                 }
             }
@@ -530,9 +523,12 @@ fun WorkspaceListItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Guest:",
+                        text = "PRoot mount:",
                         style = AppTheme.typography.caption,
                         color = AppTheme.colors.textTertiary
                     )
@@ -540,41 +536,20 @@ fun WorkspaceListItemCard(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
                 ) {
-                    IconButton(
-                        icon = AppIcons.Terminal,
-                        contentDescription = "Terminal in Workspace",
-                        onClick = onOpenTerminal
+                    Text(
+                        text = "Open Agent",
+                        style = AppTheme.typography.labelMedium,
+                        color = AppTheme.colors.primary,
+                        fontWeight = FontWeight.Medium
                     )
-                    IconButton(
-                        icon = AppIcons.Code,
-                        contentDescription = "Rename",
-                        onClick = onRename
-                    )
-                    IconButton(
-                        icon = AppIcons.Trash,
-                        contentDescription = "Delete",
-                        onClick = onDelete
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
-            ) {
-                PrimaryButton(
-                    text = "Open Conversations",
-                    onClick = onOpen,
-                    modifier = Modifier.weight(1f),
-                    leadingIcon = AppIcons.Command
-                )
-                if (!item.isActive) {
-                    OutlinedButton(
-                        text = "Set Active",
-                        onClick = onSelectActive
+                    Icon(
+                        imageVector = AppIcons.ArrowRight,
+                        contentDescription = null,
+                        tint = AppTheme.colors.primary,
+                        modifier = Modifier.height(16.dp)
                     )
                 }
             }
@@ -589,18 +564,12 @@ fun WorkspaceListScreenPreview() {
         WorkspaceListScreen(
             state = WorkspaceUiState(
                 hasStoragePermission = true,
-                defaultSharedDir = "/storage/emulated/0/Projects",
-                activeWorkspace = Workspace(
-                    id = "ws_1",
-                    name = "ai-development-agent",
-                    hostPath = "/storage/emulated/0/Projects/ai-development-agent",
-                    guestPath = "/workspace"
-                ),
+                defaultSharedDir = "/storage/emulated/0/AI-Agent-Projects",
                 workspaces = listOf(
                     WorkspaceItemUiState(
                         id = "ws_1",
                         name = "ai-development-agent",
-                        hostPath = "/storage/emulated/0/Projects/ai-development-agent",
+                        hostPath = "/storage/emulated/0/AI-Agent-Projects/ai-development-agent",
                         guestPath = "/workspace",
                         isActive = true,
                         conversationCount = 3
@@ -608,7 +577,7 @@ fun WorkspaceListScreenPreview() {
                     WorkspaceItemUiState(
                         id = "ws_2",
                         name = "web-dashboard",
-                        hostPath = "/storage/emulated/0/Projects/web-dashboard",
+                        hostPath = "/storage/emulated/0/AI-Agent-Projects/web-dashboard",
                         guestPath = "/workspace",
                         isActive = false,
                         conversationCount = 1
@@ -616,9 +585,8 @@ fun WorkspaceListScreenPreview() {
                 )
             ),
             onIntent = {},
-            onNavigateBack = {},
-            onOpenWorkspaceDetail = {},
-            onOpenTerminal = { _, _ -> }
+            onOpenWorkspace = {},
+            onOpenSettings = {}
         )
     }
 }

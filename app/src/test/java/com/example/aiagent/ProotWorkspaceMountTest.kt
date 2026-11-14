@@ -77,6 +77,38 @@ class ProotWorkspaceMountTest {
     }
 
     @Test
+    fun buildProotCommand_bindsWorkspaceToHostPathAndWorkspaceAlias() {
+        val workspace = Workspace(
+            id = "ws_test_host_path",
+            name = "My App",
+            hostPath = mockHostWorkspace.absolutePath,
+            guestPath = mockHostWorkspace.absolutePath
+        )
+
+        val cmd = prootManager.buildInteractiveShellCommand(
+            profile = RuntimeProfile.DEBIAN_ARM64,
+            workspace = workspace
+        )
+
+        val args = cmd.arguments
+
+        // Check exact host path bind mount in Linux
+        val expectedHostBind = "${mockHostWorkspace.absolutePath}:${mockHostWorkspace.absolutePath}"
+        val hIndex = args.indexOf(expectedHostBind)
+        assertTrue("Missing exact host path bind $expectedHostBind", hIndex != -1 && args[hIndex - 1] == "-b")
+
+        // Check alias /workspace bind mount
+        val expectedAliasBind = "${mockHostWorkspace.absolutePath}:/workspace"
+        val aIndex = args.indexOf(expectedAliasBind)
+        assertTrue("Missing workspace alias bind $expectedAliasBind", aIndex != -1 && args[aIndex - 1] == "-b")
+
+        // Check working directory set to host path
+        val wIndex = args.indexOf("-w")
+        assertTrue("-w flag missing", wIndex != -1)
+        assertEquals(mockHostWorkspace.absolutePath, args[wIndex + 1])
+    }
+
+    @Test
     fun buildExecuteCommand_usesExplicitWorkingDirectoryInsideWorkspace() {
         val workspace = Workspace(
             id = "ws_test",

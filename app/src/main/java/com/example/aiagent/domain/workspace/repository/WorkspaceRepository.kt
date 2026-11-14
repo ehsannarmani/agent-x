@@ -9,7 +9,7 @@ interface WorkspaceRepository {
     suspend fun getActiveWorkspace(): Workspace?
     fun getActiveWorkspaceFlow(): Flow<Workspace?>
     suspend fun setActiveWorkspace(id: String)
-    suspend fun createWorkspace(name: String, hostPath: String, guestPath: String = "/workspace"): Workspace
+    suspend fun createWorkspace(name: String, hostPath: String, guestPath: String? = null): Workspace
     suspend fun deleteWorkspace(id: String)
     suspend fun renameWorkspace(id: String, newName: String)
     suspend fun updateLastOpened(id: String)

@@ -53,6 +53,9 @@ interface AgentDao {
     @Query("UPDATE agent_sessions SET title = :newTitle, updatedAt = :timestamp WHERE id = :sessionId")
     suspend fun updateSessionTitle(sessionId: String, newTitle: String, timestamp: Long = System.currentTimeMillis())
 
+    @Query("UPDATE agent_sessions SET modelId = :modelId, updatedAt = :timestamp WHERE id = :sessionId")
+    suspend fun updateSessionModel(sessionId: String, modelId: String, timestamp: Long = System.currentTimeMillis())
+
     @Query("UPDATE agent_sessions SET currentWorkingDirectory = :workingDir, updatedAt = :timestamp WHERE id = :sessionId")
     suspend fun updateSessionWorkingDirectory(sessionId: String, workingDir: String, timestamp: Long = System.currentTimeMillis())
 

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import timber.log.Timber
@@ -18,6 +19,8 @@ interface StoragePermissionManager {
     fun getDefaultProjectsDir(): File
     fun getAppInternalWorkspacesDir(): File
     fun validateDirectoryAccess(directory: File): Boolean
+    fun resolveUriToPath(uri: Uri): String? = null
+    fun takePersistableUriPermission(uri: Uri) {}
 }
 
 class DefaultStoragePermissionManager(
@@ -93,5 +96,73 @@ class DefaultStoragePermissionManager(
         if (!directory.exists()) return false
         if (!directory.isDirectory) return false
         return directory.canRead() && directory.canWrite()
+    }
+
+    override fun takePersistableUriPermission(uri: Uri) {
+        try {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            context.contentResolver.takePersistableUriPermission(uri, flags)
+        } catch (e: Exception) {
+            Timber.w(e, "Could not take persistable URI permission for $uri")
+        }
+    }
+
+    override fun resolveUriToPath(uri: Uri): String? {
+        takePersistableUriPermission(uri)
+
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            return uri.path
+        }
+
+        // Storage Access Framework Tree URI
+        if (DocumentsContract.isTreeUri(uri)) {
+            val docId = try {
+                DocumentsContract.getTreeDocumentId(uri)
+            } catch (e: Exception) {
+                uri.lastPathSegment
+            }
+
+            if (docId != null) {
+                if (docId.startsWith("primary:", ignoreCase = true)) {
+                    val relPath = docId.substringAfter(":")
+                    val root = getSharedStorageRoot()
+                    val target = if (relPath.isNotBlank()) File(root, relPath) else root
+                    return target.absolutePath
+                } else if (docId.contains(":")) {
+                    val parts = docId.split(":")
+                    val volumeId = parts[0]
+                    val relPath = if (parts.size > 1) parts[1] else ""
+                    val candidate = File("/storage/$volumeId", relPath)
+                    return candidate.absolutePath
+                }
+            }
+        }
+
+        // Document URI
+        if (DocumentsContract.isDocumentUri(context, uri)) {
+            val docId = try {
+                DocumentsContract.getDocumentId(uri)
+            } catch (e: Exception) {
+                null
+            }
+
+            if (docId != null && docId.startsWith("primary:", ignoreCase = true)) {
+                val relPath = docId.substringAfter(":")
+                val root = getSharedStorageRoot()
+                val target = if (relPath.isNotBlank()) File(root, relPath) else root
+                return target.absolutePath
+            }
+        }
+
+        // URI Path fallback
+        val uriPath = uri.path
+        if (uriPath != null) {
+            if (uriPath.contains("/primary:")) {
+                val rel = uriPath.substringAfter("/primary:")
+                return File(getSharedStorageRoot(), rel).absolutePath
+            }
+        }
+
+        return null
     }
 }

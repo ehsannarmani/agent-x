@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.agent.context.ContextUsageSnapshot
@@ -74,6 +78,7 @@ fun AgentScreen(
     state: AgentUiState,
     onIntent: (AgentIntent) -> Unit,
     onNavigateBack: () -> Unit,
+    onOpenTerminal: (workspaceId: String, workDir: String) -> Unit,
     effectFlow: Flow<AgentEffect> = emptyFlow(),
     modifier: Modifier = Modifier
 ) {
@@ -104,9 +109,20 @@ fun AgentScreen(
         }
     }
 
+    val imeInsets = WindowInsets.ime
+    val isImeVisible = imeInsets.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(isImeVisible) {
+        if (isImeVisible && state.timelineItems.isNotEmpty()) {
+            listState.animateScrollToItem(state.timelineItems.size - 1)
+        }
+    }
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding(),
         containerColor = AppTheme.colors.background,
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             AppToolbar(
                 title = state.sessionTitle,
@@ -115,8 +131,11 @@ fun AgentScreen(
                 navigationIconContentDescription = "Back",
                 actions = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        InlineCode(code = state.modelId)
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
+                        IconButton(
+                            icon = AppIcons.Terminal,
+                            contentDescription = "Terminal in Workspace",
+                            onClick = { onOpenTerminal(state.workspaceId, state.workingDirectory) }
+                        )
                         IconButton(
                             icon = AppIcons.Plus,
                             contentDescription = "New Session",
@@ -170,7 +189,10 @@ fun AgentScreen(
                 onSend = { onIntent(AgentIntent.SendMessage(state.inputPrompt)) },
                 onStop = { onIntent(AgentIntent.StopExecution) },
                 isRunning = state.isRunning,
-                enabled = state.isInputEnabled
+                enabled = state.isInputEnabled,
+                currentModel = state.modelId,
+                availableModels = state.availableModels,
+                onSelectModel = { onIntent(AgentIntent.SelectModel(it)) }
             )
         }
     ) { innerPadding ->
@@ -511,7 +533,8 @@ fun AgentScreenPreview() {
                 )
             ),
             onIntent = {},
-            onNavigateBack = {}
+            onNavigateBack = {},
+            onOpenTerminal = { _, _ -> }
         )
     }
 }

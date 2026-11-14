@@ -323,6 +323,14 @@ class DefaultLinuxBootstrapManager(
             tempDownloadFile.delete()
         }
 
+        _state.value = BootstrapState.Downloading(
+            artifactName = artifactName,
+            bytesDownloaded = 0L,
+            totalBytes = 0L,
+            percent = 0f,
+            speedBytesPerSec = 0L
+        )
+
         val request = Request.Builder().url(url).build()
         val response = okHttpClient.newCall(request).execute()
 
@@ -332,6 +340,14 @@ class DefaultLinuxBootstrapManager(
 
         val body = response.body ?: throw IOException("Empty response body from $url")
         val totalBytes = body.contentLength()
+
+        _state.value = BootstrapState.Downloading(
+            artifactName = artifactName,
+            bytesDownloaded = 0L,
+            totalBytes = if (totalBytes > 0) totalBytes else 0L,
+            percent = 0f,
+            speedBytesPerSec = 0L
+        )
 
         var downloadedBytes = 0L
         var lastSpeedTime = System.currentTimeMillis()

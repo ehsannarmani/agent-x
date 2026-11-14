@@ -1,21 +1,32 @@
 package com.example.aiagent.presentation.agent.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.designsystem.components.buttons.DestructiveButton
 import com.example.aiagent.core.designsystem.components.buttons.IconButton
-import com.example.aiagent.core.designsystem.components.buttons.PrimaryButton
 import com.example.aiagent.core.designsystem.components.inputs.AppTextField
 import com.example.aiagent.core.designsystem.icons.AppIcons
 import com.example.aiagent.core.designsystem.preview.ThemePreviews
@@ -29,6 +40,9 @@ fun AgentInputBar(
     onStop: () -> Unit,
     isRunning: Boolean,
     enabled: Boolean = true,
+    currentModel: String = "",
+    availableModels: List<String> = emptyList(),
+    onSelectModel: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -36,40 +50,147 @@ fun AgentInputBar(
         color = AppTheme.colors.surface,
         tonalElevation = 4.dp
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(AppTheme.spacing.md),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
+                .padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
         ) {
-            AppTextField(
-                value = value,
-                onValueChange = onValueChange,
-                placeholder = if (isRunning) "Agent is executing task..." else "Describe a task (e.g., 'Create a Python script to fetch data')...",
-                enabled = enabled && !isRunning,
-                singleLine = false,
-                maxLines = 4,
-                modifier = Modifier.weight(1f)
-            )
+            // Model selector pill above text field
+            if (currentModel.isNotBlank()) {
+                var showModelMenu by remember { mutableStateOf(false) }
+                val canSwitchModel = availableModels.size > 1 && !isRunning
 
-            if (isRunning) {
-                DestructiveButton(
-                    text = "Stop",
-                    onClick = onStop,
-                    leadingIcon = AppIcons.Close,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box {
+                        Surface(
+                            onClick = {
+                                if (canSwitchModel) {
+                                    showModelMenu = true
+                                }
+                            },
+                            shape = AppTheme.shapes.small,
+                            color = AppTheme.colors.surfaceVariant,
+                            border = BorderStroke(
+                                1.dp,
+                                if (canSwitchModel) AppTheme.colors.primary.copy(alpha = 0.5f) else AppTheme.colors.borderSubtle
+                            ),
+                            enabled = canSwitchModel
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = AppTheme.spacing.sm, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Prompt,
+                                    contentDescription = null,
+                                    tint = AppTheme.colors.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = currentModel,
+                                    style = AppTheme.typography.code,
+                                    color = AppTheme.colors.textPrimary
+                                )
+                                if (canSwitchModel) {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronDown,
+                                        contentDescription = "Switch model",
+                                        tint = AppTheme.colors.textSecondary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (canSwitchModel) {
+                            DropdownMenu(
+                                expanded = showModelMenu,
+                                onDismissRequest = { showModelMenu = false }
+                            ) {
+                                Text(
+                                    text = "Select Model",
+                                    style = AppTheme.typography.captionBold,
+                                    color = AppTheme.colors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.xs)
+                                )
+                                availableModels.forEach { model ->
+                                    val isSelected = model == currentModel
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = model,
+                                                    style = AppTheme.typography.bodySmall,
+                                                    color = if (isSelected) AppTheme.colors.primary else AppTheme.colors.textPrimary,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                                if (isSelected) {
+                                                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                                                    Icon(
+                                                        imageVector = AppIcons.Check,
+                                                        contentDescription = "Selected",
+                                                        tint = AppTheme.colors.primary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            showModelMenu = false
+                                            onSelectModel(model)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Main Input Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
+            ) {
+                AppTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    placeholder = if (isRunning) "Agent is executing task..." else "Describe a task (e.g., 'Create a Python script to fetch data')...",
+                    enabled = enabled && !isRunning,
+                    singleLine = false,
+                    maxLines = 4,
+                    modifier = Modifier.weight(1f)
                 )
-            } else {
-                IconButton(
-                    icon = AppIcons.Play,
-                    contentDescription = "Send instruction",
-                    onClick = onSend,
-                    enabled = enabled && value.isNotBlank(),
-                    tint = if (value.isNotBlank()) AppTheme.colors.accentCyan else AppTheme.colors.textTertiary,
-                    size = 48.dp,
-                    iconSize = AppTheme.dimensions.iconMd
-                )
+
+                if (isRunning) {
+                    DestructiveButton(
+                        text = "Stop",
+                        onClick = onStop,
+                        leadingIcon = AppIcons.Close,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                } else {
+                    IconButton(
+                        icon = AppIcons.Play,
+                        contentDescription = "Send instruction",
+                        onClick = onSend,
+                        enabled = enabled && value.isNotBlank(),
+                        tint = if (value.isNotBlank()) AppTheme.colors.accentCyan else AppTheme.colors.textTertiary,
+                        size = 48.dp,
+                        iconSize = AppTheme.dimensions.iconMd
+                    )
+                }
             }
         }
     }
@@ -91,7 +212,9 @@ fun AgentInputBarPreview() {
                 onValueChange = {},
                 onSend = {},
                 onStop = {},
-                isRunning = false
+                isRunning = false,
+                currentModel = "gpt-4o",
+                availableModels = listOf("gpt-4o", "gpt-4o-mini", "claude-3-5-sonnet")
             )
 
             AgentInputBar(
@@ -99,7 +222,8 @@ fun AgentInputBarPreview() {
                 onValueChange = {},
                 onSend = {},
                 onStop = {},
-                isRunning = true
+                isRunning = true,
+                currentModel = "gpt-4o"
             )
         }
     }

@@ -99,6 +99,7 @@ data class AgentUiState(
     val workspaceConversations: List<AgentSessionEntity> = emptyList(),
     val providerName: String = "Configured Provider",
     val modelId: String = "gpt-4o",
+    val availableModels: List<String> = emptyList(),
     val agentState: AgentState = AgentState.IDLE,
     val currentIteration: Int = 0,
     val maxIterations: Int = 15,
@@ -132,6 +133,7 @@ sealed interface AgentIntent {
     data class DeleteSession(val sessionId: String) : AgentIntent
     data object DismissError : AgentIntent
     data class SetAutoScroll(val enabled: Boolean) : AgentIntent
+    data class SelectModel(val modelId: String) : AgentIntent
 }
 
 sealed interface AgentEffect {

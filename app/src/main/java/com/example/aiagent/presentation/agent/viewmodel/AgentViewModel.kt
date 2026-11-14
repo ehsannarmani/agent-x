@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import timber.log.Timber
 import java.util.UUID
 
 class AgentViewModel(
@@ -57,7 +58,12 @@ class AgentViewModel(
                 workspaceRepository.getWorkspaceById(workspaceId)
             } else {
                 workspaceRepository.getActiveWorkspace()
-            } ?: workspaceRepository.ensureDefaultWorkspace()
+            }
+
+            if (ws == null) {
+                Timber.w("No workspace found for ID: $workspaceId")
+                return@launch
+            }
 
             activeWorkspace = ws
             workspaceRepository.setActiveWorkspace(ws.id)
@@ -98,8 +104,13 @@ class AgentViewModel(
                         copy(providerName = config.name)
                     }
                     modelRepository.getConfiguredModels(config.id).collectLatest { models ->
-                        models.firstOrNull()?.let { firstModel ->
-                            updateState { copy(modelId = firstModel.id) }
+                        val modelIds = models.map { it.id }
+                        updateState {
+                            val currentModel = if (modelId in modelIds) modelId else modelIds.firstOrNull() ?: modelId
+                            copy(
+                                availableModels = modelIds,
+                                modelId = currentModel
+                            )
                         }
                     }
                 }
@@ -226,6 +237,19 @@ class AgentViewModel(
 
             is AgentIntent.SetAutoScroll -> {
                 updateState { copy(isAutoScrollEnabled = intent.enabled) }
+            }
+
+            is AgentIntent.SelectModel -> {
+                val newModel = intent.modelId.trim()
+                if (newModel.isNotBlank()) {
+                    updateState { copy(modelId = newModel) }
+                    val currentSessionId = currentState.sessionId
+                    if (currentSessionId != null) {
+                        viewModelScope.launch {
+                            sessionRepository.updateSessionModel(currentSessionId, newModel)
+                        }
+                    }
+                }
             }
         }
     }
@@ -582,11 +606,17 @@ class AgentViewModel(
                 }
             }
 
+            val targetWorkDir = if (session.currentWorkingDirectory == "/workspace" && activeWorkspace != null && activeWorkspace?.guestPath != "/workspace") {
+                activeWorkspace!!.guestPath
+            } else {
+                session.currentWorkingDirectory
+            }
+
             updateState {
                 copy(
                     sessionId = sessionId,
                     sessionTitle = session.title,
-                    workingDirectory = session.currentWorkingDirectory,
+                    workingDirectory = targetWorkDir,
                     timelineItems = items
                 )
             }

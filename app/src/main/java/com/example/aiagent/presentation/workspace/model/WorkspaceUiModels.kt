@@ -17,8 +17,10 @@ data class WorkspaceItemUiState(
 
 data class WorkspaceUiState(
     val isLoading: Boolean = false,
-    val hasStoragePermission: Boolean = true,
+    val hasStoragePermission: Boolean = false,
     val defaultSharedDir: String = "",
+    val selectedDirectoryPath: String? = null,
+    val proposedWorkspaceName: String = "",
     val workspaces: List<WorkspaceItemUiState> = emptyList(),
     val activeWorkspace: Workspace? = null,
     val selectedWorkspaceDetail: Workspace? = null,
@@ -37,7 +39,8 @@ sealed interface WorkspaceIntent {
     data class SelectWorkspace(val workspaceId: String) : WorkspaceIntent
     data object OpenCreateDialog : WorkspaceIntent
     data object DismissCreateDialog : WorkspaceIntent
-    data class CreateWorkspace(val name: String, val customPath: String? = null) : WorkspaceIntent
+    data class SelectDirectoryUri(val uriString: String) : WorkspaceIntent
+    data class CreateWorkspace(val name: String, val hostPath: String? = null) : WorkspaceIntent
     data class OpenRenameDialog(val workspace: Workspace) : WorkspaceIntent
     data object DismissRenameDialog : WorkspaceIntent
     data class RenameWorkspace(val id: String, val newName: String) : WorkspaceIntent

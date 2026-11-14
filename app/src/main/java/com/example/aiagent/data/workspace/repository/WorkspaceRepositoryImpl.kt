@@ -39,7 +39,7 @@ class WorkspaceRepositoryImpl(
             _activeWorkspaceFlow.value = recent
             return recent
         }
-        return ensureDefaultWorkspace()
+        return null
     }
 
     override fun getActiveWorkspaceFlow(): Flow<Workspace?> {
@@ -56,16 +56,21 @@ class WorkspaceRepositoryImpl(
     override suspend fun createWorkspace(
         name: String,
         hostPath: String,
-        guestPath: String
+        guestPath: String?
     ): Workspace {
         val dir = File(hostPath).apply { mkdirs() }
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
+        val effectiveGuestPath = if (!guestPath.isNullOrBlank() && guestPath != "/workspace") {
+            guestPath
+        } else {
+            dir.absolutePath
+        }
         val entity = WorkspaceEntity(
             id = id,
             name = name.trim().ifEmpty { dir.name },
             hostPath = dir.absolutePath,
-            guestPath = guestPath,
+            guestPath = effectiveGuestPath,
             createdAt = now,
             lastOpenedAt = now
         )
@@ -112,7 +117,7 @@ class WorkspaceRepositoryImpl(
             id = "default",
             name = "Default Project",
             hostPath = defaultDir.absolutePath,
-            guestPath = "/workspace",
+            guestPath = defaultDir.absolutePath,
             createdAt = System.currentTimeMillis(),
             lastOpenedAt = System.currentTimeMillis()
         )
@@ -124,11 +129,16 @@ class WorkspaceRepositoryImpl(
 
     private fun WorkspaceEntity.toDomain(): Workspace {
         val file = File(hostPath)
+        val effectiveGuestPath = if (guestPath.isBlank() || guestPath == "/workspace") {
+            hostPath
+        } else {
+            guestPath
+        }
         return Workspace(
             id = id,
             name = name,
             hostPath = hostPath,
-            guestPath = guestPath,
+            guestPath = effectiveGuestPath,
             createdAt = createdAt,
             lastOpenedAt = lastOpenedAt,
             existsOnHost = file.exists() && file.isDirectory

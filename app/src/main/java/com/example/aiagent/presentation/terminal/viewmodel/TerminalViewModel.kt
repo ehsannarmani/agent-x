@@ -20,6 +20,8 @@ class TerminalViewModel(
 ) : BaseViewModel<TerminalUiState, TerminalIntent, TerminalEffect>(TerminalUiState()) {
 
     private var sessionObserveJob: Job? = null
+    private var targetWorkspaceId: String? = null
+    private var targetWorkDir: String? = null
 
     init {
         observeRuntimeState()
@@ -77,6 +79,18 @@ class TerminalViewModel(
 
     override fun handleIntent(intent: TerminalIntent) {
         when (intent) {
+            is TerminalIntent.InitSession -> {
+                targetWorkspaceId = intent.workspaceId
+                targetWorkDir = intent.workingDirectory
+                val session = runtimeManager.sessionManager.getActiveSession()
+                if (session == null) {
+                    if (currentState.runtimeState is RuntimeState.Ready) {
+                        launchSession()
+                    }
+                } else if (!intent.workingDirectory.isNullOrBlank() && session.isRunning.value) {
+                    session.writeCommand("cd \"${intent.workingDirectory}\"")
+                }
+            }
             is TerminalIntent.StartInstallation -> {
                 viewModelScope.launch {
                     runtimeManager.startInstallation(intent.forceReinstall)
@@ -143,11 +157,17 @@ class TerminalViewModel(
 
     private fun launchSession(): TerminalSession {
         val ws = kotlinx.coroutines.runBlocking {
-            runCatching { workspaceRepository?.getActiveWorkspace() }.getOrNull()
+            val id = targetWorkspaceId
+            if (id != null) {
+                runCatching { workspaceRepository?.getWorkspaceById(id) }.getOrNull()
+            } else {
+                runCatching { workspaceRepository?.getActiveWorkspace() }.getOrNull()
+            }
         }
+        val workDir = targetWorkDir ?: ws?.guestPath ?: "/workspace"
         return runtimeManager.launchTerminalSession(
             workspace = ws,
-            workingDirectory = ws?.guestPath ?: "/workspace"
+            workingDirectory = workDir
         )
     }
 

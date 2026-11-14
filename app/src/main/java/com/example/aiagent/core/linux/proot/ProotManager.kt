@@ -108,23 +108,38 @@ class DefaultProotManager(
         args.add("-b")
         args.add("${shmDir.absolutePath}:/dev/shm")
 
-        // 7. Dynamic Shared Storage Bind Mount (/storage/shared)
+        // 7. Dynamic Shared Storage Bind Mounts (/storage/shared, /sdcard, and host shared path)
         if (storagePermissionManager?.hasAllFilesAccess() == true) {
             val sharedRoot = storagePermissionManager.getSharedStorageRoot()
             if (sharedRoot.exists() && sharedRoot.canRead()) {
-                val guestSharedMount = File(rootfsDir, "storage/shared").apply { mkdirs() }
+                File(rootfsDir, "storage/shared").mkdirs()
                 args.add("-b")
                 args.add("${sharedRoot.absolutePath}:/storage/shared")
-                Timber.d("Mounted host shared storage: ${sharedRoot.absolutePath} -> /storage/shared")
+
+                File(rootfsDir, "sdcard").mkdirs()
+                args.add("-b")
+                args.add("${sharedRoot.absolutePath}:/sdcard")
+
+                File(rootfsDir, sharedRoot.absolutePath.removePrefix("/")).mkdirs()
+                args.add("-b")
+                args.add("${sharedRoot.absolutePath}:${sharedRoot.absolutePath}")
+
+                Timber.d("Mounted host shared storage: ${sharedRoot.absolutePath}")
             }
         }
 
-        // 8. Active Workspace Bind Mount (/workspace)
+        // 8. Active Workspace Bind Mount
         if (workspace != null) {
             val hostWorkspaceDir = File(workspace.hostPath).apply { mkdirs() }
-            val guestWorkspaceMount = File(rootfsDir, "workspace").apply { mkdirs() }
+            File(rootfsDir, workspace.guestPath.removePrefix("/")).mkdirs()
             args.add("-b")
             args.add("${hostWorkspaceDir.absolutePath}:${workspace.guestPath}")
+
+            if (workspace.guestPath != "/workspace") {
+                File(rootfsDir, "workspace").mkdirs()
+                args.add("-b")
+                args.add("${hostWorkspaceDir.absolutePath}:/workspace")
+            }
             Timber.d("Mounted workspace: ${hostWorkspaceDir.absolutePath} -> ${workspace.guestPath}")
         }
 

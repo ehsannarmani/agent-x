@@ -13,7 +13,7 @@ data class WorkspaceEntity(
     val id: String,
     val name: String,
     val hostPath: String,
-    val guestPath: String = "/workspace",
+    val guestPath: String = hostPath,
     val createdAt: Long = System.currentTimeMillis(),
     val lastOpenedAt: Long = System.currentTimeMillis()
 )

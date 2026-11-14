@@ -30,6 +30,7 @@ import com.example.aiagent.core.workspace.StoragePermissionManager
 import com.example.aiagent.data.workspace.repository.WorkspaceRepositoryImpl
 import com.example.aiagent.domain.workspace.repository.WorkspaceRepository
 import com.example.aiagent.presentation.agent.viewmodel.AgentViewModel
+import com.example.aiagent.presentation.settings.viewmodel.SettingsViewModel
 import com.example.aiagent.presentation.workspace.viewmodel.WorkspaceViewModel
 import com.example.aiagent.data.provider.impl.CustomOpenAiProvider
 import com.example.aiagent.data.provider.local.ModelRepositoryImpl
@@ -161,7 +162,9 @@ val appModule = module {
         OnboardingViewModel(
             validateConnectionUseCase = get(),
             discoverModelsUseCase = get(),
-            saveProviderSetupUseCase = get()
+            saveProviderSetupUseCase = get(),
+            linuxRuntimeManager = get(),
+            storagePermissionManager = get()
         )
     }
 
@@ -293,6 +296,16 @@ val appModule = module {
             providerRepository = get(),
             modelRepository = get(),
             json = get()
+        )
+    }
+
+    viewModel {
+        SettingsViewModel(
+            providerRepository = get(),
+            modelRepository = get(),
+            onboardingRepository = get(),
+            linuxRuntimeManager = get(),
+            storagePermissionManager = get()
         )
     }
 }

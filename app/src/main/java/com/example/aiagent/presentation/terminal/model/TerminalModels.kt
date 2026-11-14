@@ -16,6 +16,7 @@ data class TerminalUiState(
 )
 
 sealed interface TerminalIntent {
+    data class InitSession(val workspaceId: String? = null, val workingDirectory: String? = null) : TerminalIntent
     data class StartInstallation(val forceReinstall: Boolean = false) : TerminalIntent
     data object CancelInstallation : TerminalIntent
     data object LaunchTerminalSession : TerminalIntent

@@ -27,6 +27,7 @@ interface AgentSessionRepository {
     ): AgentSessionEntity
     suspend fun updateSessionStatus(sessionId: String, status: String, estimatedTokens: Int? = null)
     suspend fun updateSessionWorkingDirectory(sessionId: String, workingDir: String)
+    suspend fun updateSessionModel(sessionId: String, modelId: String)
     suspend fun renameSession(sessionId: String, newTitle: String)
     fun getMessagesForSession(sessionId: String): Flow<List<ChatMessageDto>>
     suspend fun getMessagesForSessionSync(sessionId: String): List<ChatMessageDto>
@@ -48,6 +49,10 @@ class AgentSessionRepositoryImpl(
 
     override fun getSessionsForWorkspace(workspaceId: String): Flow<List<AgentSessionEntity>> {
         return agentDao.getSessionsForWorkspace(workspaceId)
+    }
+
+    override suspend fun updateSessionModel(sessionId: String, modelId: String) {
+        agentDao.updateSessionModel(sessionId, modelId)
     }
 
     override suspend fun getSessionById(sessionId: String): AgentSessionEntity? {

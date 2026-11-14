@@ -47,6 +47,7 @@ import com.example.aiagent.core.linux.architecture.AndroidAbi
 import com.example.aiagent.core.linux.bootstrap.BootstrapState
 import com.example.aiagent.core.linux.manager.RuntimeState
 import com.example.aiagent.core.linux.profile.RuntimeProfile
+import com.example.aiagent.presentation.terminal.components.BootstrapProgressContent
 
 @Composable
 fun BootstrapScreen(
@@ -236,120 +237,10 @@ private fun BootstrapProgressView(
     onCancel: () -> Unit
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
-            when (state) {
-                is BootstrapState.CheckingCompatibility -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator(size = 20.dp)
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                        Text(
-                            text = "Checking device architecture compatibility...",
-                            style = AppTheme.typography.bodyMedium,
-                            color = AppTheme.colors.textPrimary
-                        )
-                    }
-                }
-
-                is BootstrapState.Downloading -> {
-                    Text(
-                        text = "Downloading ${state.artifactName}",
-                        style = AppTheme.typography.titleSmall,
-                        color = AppTheme.colors.textPrimary
-                    )
-
-                    ProgressIndicator(
-                        progress = state.percent,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val mbDownloaded = state.bytesDownloaded / (1024 * 1024f)
-                        val mbTotal = state.totalBytes / (1024 * 1024f)
-                        Text(
-                            text = "%.1f MB / %.1f MB (%.0f%%)".format(mbDownloaded, mbTotal, state.percent * 100),
-                            style = AppTheme.typography.labelSmall,
-                            color = AppTheme.colors.textSecondary
-                        )
-
-                        if (state.speedBytesPerSec > 0) {
-                            val speedMb = state.speedBytesPerSec / (1024 * 1024f)
-                            Text(
-                                text = "%.1f MB/s".format(speedMb),
-                                style = AppTheme.typography.labelSmall,
-                                color = AppTheme.colors.textTertiary
-                            )
-                        }
-                    }
-                }
-
-                is BootstrapState.VerifyingChecksum -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator(size = 20.dp)
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                        Text(
-                            text = "Verifying cryptographic SHA-256 checksum for ${state.artifactName}...",
-                            style = AppTheme.typography.bodySmall,
-                            color = AppTheme.colors.textPrimary
-                        )
-                    }
-                }
-
-                is BootstrapState.Extracting -> {
-                    Text(
-                        text = "Extracting Linux Filesystem",
-                        style = AppTheme.typography.titleSmall,
-                        color = AppTheme.colors.textPrimary
-                    )
-
-                    ProgressIndicator(
-                        progress = state.percent,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Text(
-                        text = "Unpacking: ${state.currentEntry.takeLast(40)}",
-                        style = AppTheme.typography.labelSmall,
-                        color = AppTheme.colors.textSecondary,
-                        maxLines = 1
-                    )
-                }
-
-                is BootstrapState.ConfiguringFilesystem -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator(size = 20.dp)
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                        Text(
-                            text = state.stepDescription,
-                            style = AppTheme.typography.bodySmall,
-                            color = AppTheme.colors.textPrimary
-                        )
-                    }
-                }
-
-                is BootstrapState.VerifyingRuntime -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator(size = 20.dp)
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                        Text(
-                            text = "Testing basic Linux command execution in PRoot...",
-                            style = AppTheme.typography.bodySmall,
-                            color = AppTheme.colors.textPrimary
-                        )
-                    }
-                }
-
-                else -> {}
-            }
-
-            DestructiveButton(
-                text = "Cancel Installation",
-                onClick = onCancel,
-                fullWidth = true
-            )
-        }
+        BootstrapProgressContent(
+            state = state,
+            onCancel = onCancel
+        )
     }
 }
 

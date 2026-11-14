@@ -47,6 +47,7 @@ fun ModelDiscoveryStep(
     validationError: String?,
     validationResult: ConnectionValidationResult?,
     models: List<ModelInfo>,
+    totalModelsCount: Int = models.size,
     selectedModelIds: Set<String>,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -103,7 +104,7 @@ fun ModelDiscoveryStep(
                 )
             }
 
-            models.isEmpty() -> {
+            totalModelsCount == 0 && searchQuery.isBlank() -> {
                 EmptyState(
                     title = "No Models Discovered",
                     description = "Connected successfully to the endpoint, but no models were returned by the API.",
@@ -113,46 +114,67 @@ fun ModelDiscoveryStep(
             }
 
             else -> {
-                // Search & Filter Bar
+                // Search & Filter Bar (Always visible when models exist or when searching)
                 SearchTextField(
                     query = searchQuery,
                     onQueryChange = onSearchQueryChange,
                     placeholder = "Filter models (e.g. gpt, sonnet, llama)..."
                 )
 
-                // Selection Summary Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${selectedModelIds.size} of ${models.size} selected",
-                        style = AppTheme.typography.labelMedium,
-                        color = AppTheme.colors.textSecondary
-                    )
-
-                    Row {
-                        TextButton(text = "Select All", onClick = onSelectAll)
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
-                        TextButton(text = "Clear", onClick = onDeselectAll)
-                    }
-                }
-
-                // Discovered Models List
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
-                ) {
-                    items(models, key = { it.id }) { model ->
-                        val isSelected = selectedModelIds.contains(model.id)
-                        ModelItemRow(
-                            model = model,
-                            isSelected = isSelected,
-                            onToggle = { onToggleModel(model.id) }
+                if (models.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EmptyState(
+                            title = "No Matching Models",
+                            description = "No models match \"$searchQuery\". Try a different search term or clear the filter.",
+                            actionText = "Clear Search",
+                            onActionClick = { onSearchQueryChange("") }
                         )
+                    }
+                } else {
+                    // Selection Summary Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val countText = if (searchQuery.isNotBlank() && models.size < totalModelsCount) {
+                            "${selectedModelIds.size} of $totalModelsCount selected (${models.size} shown)"
+                        } else {
+                            "${selectedModelIds.size} of $totalModelsCount selected"
+                        }
+                        Text(
+                            text = countText,
+                            style = AppTheme.typography.labelMedium,
+                            color = AppTheme.colors.textSecondary
+                        )
+
+                        Row {
+                            TextButton(text = "Select All", onClick = onSelectAll)
+                            Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
+                            TextButton(text = "Clear", onClick = onDeselectAll)
+                        }
+                    }
+
+                    // Discovered Models List
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
+                    ) {
+                        items(models, key = { it.id }) { model ->
+                            val isSelected = selectedModelIds.contains(model.id)
+                            ModelItemRow(
+                                model = model,
+                                isSelected = isSelected,
+                                onToggle = { onToggleModel(model.id) }
+                            )
+                        }
                     }
                 }
             }

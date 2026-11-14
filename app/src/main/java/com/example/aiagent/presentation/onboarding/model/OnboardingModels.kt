@@ -1,13 +1,16 @@
 package com.example.aiagent.presentation.onboarding.model
 
+import android.content.Intent
+import com.example.aiagent.core.linux.manager.RuntimeState
 import com.example.aiagent.domain.provider.model.ConnectionValidationResult
 import com.example.aiagent.domain.provider.model.ModelInfo
 
-enum class OnboardingStep(val stepIndex: Int, val totalSteps: Int = 4, val title: String) {
-    WELCOME(1, 4, "Welcome"),
-    PROVIDER_CONFIG(2, 4, "Provider Settings"),
-    MODEL_DISCOVERY(3, 4, "Model Discovery"),
-    COMPLETION(4, 4, "Ready")
+enum class OnboardingStep(val stepIndex: Int, val totalSteps: Int = 5, val title: String) {
+    WELCOME(1, 5, "Welcome"),
+    PROVIDER_CONFIG(2, 5, "Provider Settings"),
+    MODEL_DISCOVERY(3, 5, "Model Discovery"),
+    LINUX_SETUP(4, 5, "Linux Environment"),
+    COMPLETION(5, 5, "Ready")
 }
 
 data class OnboardingUiState(
@@ -25,6 +28,11 @@ data class OnboardingUiState(
     val selectedModelIds: Set<String> = emptySet(),
     val modelSearchQuery: String = "",
 
+    // Linux Runtime & Permissions
+    val linuxRuntimeState: RuntimeState = RuntimeState.Uninitialized,
+    val hasStoragePermission: Boolean = false,
+    val isInstallingRuntime: Boolean = false,
+
     // Form errors
     val nameError: String? = null,
     val baseUrlError: String? = null,
@@ -35,6 +43,9 @@ data class OnboardingUiState(
 ) {
     val isConfigValid: Boolean
         get() = providerName.isNotBlank() && baseUrl.isNotBlank() && apiKey.isNotBlank() && baseUrlError == null
+
+    val isLinuxReady: Boolean
+        get() = linuxRuntimeState is RuntimeState.Ready
 
     val filteredModels: List<ModelInfo>
         get() = if (modelSearchQuery.isBlank()) {
@@ -59,10 +70,15 @@ sealed interface OnboardingIntent {
     data object SelectAllModels : OnboardingIntent
     data object DeselectAllModels : OnboardingIntent
     data class UpdateModelSearch(val query: String) : OnboardingIntent
+    data class StartLinuxInstallation(val force: Boolean = false) : OnboardingIntent
+    data object CancelLinuxInstallation : OnboardingIntent
+    data object RequestStoragePermission : OnboardingIntent
+    data object CheckStoragePermission : OnboardingIntent
     data object CompleteOnboarding : OnboardingIntent
 }
 
 sealed interface OnboardingEffect {
     data object NavigateToMain : OnboardingEffect
+    data class NavigateToPermissionSettings(val intent: Intent) : OnboardingEffect
     data class ShowToast(val message: String) : OnboardingEffect
 }

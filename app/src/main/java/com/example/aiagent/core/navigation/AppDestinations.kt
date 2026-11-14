@@ -34,4 +34,7 @@ sealed interface AppRoute {
     data class WorkspaceDetail(
         val workspaceId: String
     ) : AppRoute
+
+    @Serializable
+    data object Settings : AppRoute
 }

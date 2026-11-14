@@ -147,6 +147,9 @@ class DefaultAgentEngine(
         val session = sessionRepository.getSessionById(sessionId)
         var currentWorkDir = session?.currentWorkingDirectory
             ?: (workspace?.guestPath ?: "/workspace")
+        if (currentWorkDir == "/workspace" && workspace != null && workspace.guestPath != "/workspace") {
+            currentWorkDir = workspace.guestPath
+        }
 
         val capabilities = modelCapabilityRegistry.resolveCapabilities(modelId)
         val activeProfile = runtimeManager.getActiveProfile()

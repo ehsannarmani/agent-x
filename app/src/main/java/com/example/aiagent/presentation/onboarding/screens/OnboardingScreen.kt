@@ -34,14 +34,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.aiagent.core.designsystem.components.buttons.OutlinedButton
 import com.example.aiagent.core.designsystem.components.buttons.PrimaryButton
+import com.example.aiagent.core.designsystem.components.buttons.SecondaryButton
+import com.example.aiagent.core.designsystem.components.developer.InlineCode
 import com.example.aiagent.core.designsystem.components.navigation.AppToolbar
+import com.example.aiagent.core.designsystem.components.status.LoadingIndicator
 import com.example.aiagent.core.designsystem.components.status.ProgressIndicator
+import com.example.aiagent.core.designsystem.components.status.StatusBadge
+import com.example.aiagent.core.designsystem.components.status.StatusType
+import com.example.aiagent.core.designsystem.components.surfaces.AppCard
+import com.example.aiagent.core.designsystem.components.surfaces.SectionHeader
 import com.example.aiagent.core.designsystem.icons.AppIcons
 import com.example.aiagent.core.designsystem.preview.ThemePreviews
 import com.example.aiagent.core.designsystem.theme.AppTheme
+import com.example.aiagent.core.linux.manager.RuntimeState
 import com.example.aiagent.presentation.onboarding.model.OnboardingIntent
+import com.example.aiagent.presentation.terminal.components.BootstrapProgressContent
 import com.example.aiagent.presentation.onboarding.model.OnboardingStep
 import com.example.aiagent.presentation.onboarding.model.OnboardingUiState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 
 @Composable
 fun OnboardingScreen(
@@ -59,7 +71,6 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(AppTheme.colors.background)
-                    .statusBarsPadding()
             ) {
                 AppToolbar(
                     title = "Setup Wizard",
@@ -88,11 +99,13 @@ fun OnboardingScreen(
             if (state.currentStep != OnboardingStep.WELCOME && state.currentStep != OnboardingStep.COMPLETION) {
                 OnboardingBottomNav(
                     step = state.currentStep,
-                    isValidating = state.isValidatingOrDiscovering,
+                    isValidating = state.isValidatingOrDiscovering || state.isInstallingRuntime,
+                    isLinuxReady = state.isLinuxReady,
                     canProceed = when (state.currentStep) {
                         OnboardingStep.WELCOME -> true
                         OnboardingStep.PROVIDER_CONFIG -> state.isConfigValid
                         OnboardingStep.MODEL_DISCOVERY -> state.selectedModelIds.isNotEmpty() && !state.isValidatingOrDiscovering
+                        OnboardingStep.LINUX_SETUP -> !state.isInstallingRuntime
                         OnboardingStep.COMPLETION -> true
                     },
                     onBack = { onIntent(OnboardingIntent.PreviousStep) },
@@ -148,6 +161,7 @@ fun OnboardingScreen(
                             validationError = state.validationError,
                             validationResult = state.validationResult,
                             models = state.filteredModels,
+                            totalModelsCount = state.discoveredModels.size,
                             selectedModelIds = state.selectedModelIds,
                             searchQuery = state.modelSearchQuery,
                             onSearchQueryChange = { onIntent(OnboardingIntent.UpdateModelSearch(it)) },
@@ -155,6 +169,13 @@ fun OnboardingScreen(
                             onSelectAll = { onIntent(OnboardingIntent.SelectAllModels) },
                             onDeselectAll = { onIntent(OnboardingIntent.DeselectAllModels) },
                             onRetry = { onIntent(OnboardingIntent.ValidateAndDiscoverModels) }
+                        )
+                    }
+
+                    OnboardingStep.LINUX_SETUP -> {
+                        LinuxSetupStep(
+                            state = state,
+                            onIntent = onIntent
                         )
                     }
 
@@ -174,13 +195,184 @@ fun OnboardingScreen(
 }
 
 @Composable
+private fun LinuxSetupStep(
+    state: OnboardingUiState,
+    onIntent: (OnboardingIntent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(AppTheme.spacing.xl)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            Text(
+                text = "Linux Environment",
+                style = AppTheme.typography.headlineMedium,
+                color = AppTheme.colors.textPrimary
+            )
+            Text(
+                text = "Configure the local Debian GNU/Linux userspace. The AI agent executes shell tools, compilers, and development scripts inside this environment.",
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.textSecondary
+            )
+        }
+
+        // Storage Access Card (only shown when permission is required)
+        if (!state.hasStoragePermission) {
+            AppCard(
+                borderColor = AppTheme.colors.warning,
+                backgroundColor = AppTheme.colors.warning.copy(alpha = 0.05f)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Folder,
+                                contentDescription = null,
+                                tint = AppTheme.colors.warning
+                            )
+                            Text(
+                                text = "Storage Access",
+                                style = AppTheme.typography.titleMedium,
+                                color = AppTheme.colors.textPrimary
+                            )
+                        }
+                        StatusBadge(
+                            text = "Action Required",
+                            type = StatusType.Warning
+                        )
+                    }
+
+                    Text(
+                        text = "All Files Access is required to bind project directories into PRoot without copying files.",
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textSecondary
+                    )
+
+                    PrimaryButton(
+                        text = "Authorize Storage Access",
+                        onClick = { onIntent(OnboardingIntent.RequestStoragePermission) },
+                        leadingIcon = AppIcons.Check,
+                        fullWidth = true
+                    )
+                }
+            }
+        }
+
+        // Linux Userspace Installation Card
+        AppCard(
+            borderColor = when (state.linuxRuntimeState) {
+                is RuntimeState.Ready -> AppTheme.colors.primary
+                is RuntimeState.Bootstrapping -> AppTheme.colors.accentCyan
+                else -> AppTheme.colors.borderSubtle
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Terminal,
+                            contentDescription = null,
+                            tint = AppTheme.colors.primary
+                        )
+                        Text(
+                            text = "Debian 12 Userspace",
+                            style = AppTheme.typography.titleMedium,
+                            color = AppTheme.colors.textPrimary
+                        )
+                    }
+
+                    val (badgeText, badgeType) = when (val rState = state.linuxRuntimeState) {
+                        is RuntimeState.Ready -> "Ready" to StatusType.Success
+                        is RuntimeState.Bootstrapping -> "Installing" to StatusType.Accent
+                        is RuntimeState.Error -> "Error" to StatusType.Error
+                        else -> "Not Installed" to StatusType.Neutral
+                    }
+                    StatusBadge(text = badgeText, type = badgeType)
+                }
+
+                when (val rState = state.linuxRuntimeState) {
+                    is RuntimeState.Ready -> {
+                        Text(
+                            text = "Debian Linux (Bookworm) userspace is installed and verified. PRoot binaries and standard utilities are operational.",
+                            style = AppTheme.typography.bodySmall,
+                            color = AppTheme.colors.textSecondary
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Distribution:", style = AppTheme.typography.caption, color = AppTheme.colors.textTertiary)
+                            InlineCode(code = rState.profile.distribution.name)
+                        }
+                    }
+
+                    is RuntimeState.Bootstrapping -> {
+                        BootstrapProgressContent(
+                            state = rState.state,
+                            onCancel = { onIntent(OnboardingIntent.CancelLinuxInstallation) }
+                        )
+                    }
+
+                    is RuntimeState.Error -> {
+                        Text(
+                            text = "Installation failed: ${rState.message}",
+                            style = AppTheme.typography.bodySmall,
+                            color = AppTheme.colors.error
+                        )
+                        PrimaryButton(
+                            text = "Retry Installation",
+                            onClick = { onIntent(OnboardingIntent.StartLinuxInstallation(force = true)) },
+                            leadingIcon = AppIcons.Refresh,
+                            fullWidth = true
+                        )
+                    }
+
+                    else -> {
+                        Text(
+                            text = "Download the self-contained Debian GNU/Linux userspace (~80MB). Includes package manager (apt) and bash shell.",
+                            style = AppTheme.typography.bodySmall,
+                            color = AppTheme.colors.textSecondary
+                        )
+                        PrimaryButton(
+                            text = "Download & Setup Linux Userspace",
+                            onClick = { onIntent(OnboardingIntent.StartLinuxInstallation(force = false)) },
+                            leadingIcon = AppIcons.Terminal,
+                            fullWidth = true
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun OnboardingBottomNav(
     step: OnboardingStep,
     isValidating: Boolean,
     canProceed: Boolean,
     onBack: () -> Unit,
     onContinue: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLinuxReady: Boolean = false
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -193,7 +385,6 @@ private fun OnboardingBottomNav(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = AppTheme.spacing.lg, vertical = AppTheme.spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -209,6 +400,7 @@ private fun OnboardingBottomNav(
             val continueText = when (step) {
                 OnboardingStep.PROVIDER_CONFIG -> "Connect & Discover"
                 OnboardingStep.MODEL_DISCOVERY -> "Continue"
+                OnboardingStep.LINUX_SETUP -> if (isLinuxReady) "Continue" else "Skip / Continue"
                 else -> "Continue"
             }
 

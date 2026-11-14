@@ -1,7 +1,10 @@
 package com.example.aiagent.presentation.onboarding.viewmodel
 
 import androidx.lifecycle.viewModelScope
+import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
+import com.example.aiagent.core.linux.manager.RuntimeState
 import com.example.aiagent.core.utils.UrlUtils
+import com.example.aiagent.core.workspace.StoragePermissionManager
 import com.example.aiagent.domain.provider.model.ConnectionValidationResult
 import com.example.aiagent.domain.provider.model.ProviderConfig
 import com.example.aiagent.domain.provider.model.ProviderType
@@ -19,8 +22,36 @@ import java.util.UUID
 class OnboardingViewModel(
     private val validateConnectionUseCase: ValidateConnectionUseCase,
     private val discoverModelsUseCase: DiscoverModelsUseCase,
-    private val saveProviderSetupUseCase: SaveProviderSetupUseCase
+    private val saveProviderSetupUseCase: SaveProviderSetupUseCase,
+    private val linuxRuntimeManager: LinuxRuntimeManager? = null,
+    private val storagePermissionManager: StoragePermissionManager? = null
 ) : BaseViewModel<OnboardingUiState, OnboardingIntent, OnboardingEffect>(OnboardingUiState()) {
+
+    init {
+        observeLinuxState()
+        refreshStoragePermission()
+    }
+
+    private fun observeLinuxState() {
+        val rm = linuxRuntimeManager ?: return
+        viewModelScope.launch {
+            rm.runtimeState.collect { rState ->
+                updateState {
+                    copy(
+                        linuxRuntimeState = rState,
+                        isInstallingRuntime = rState is RuntimeState.Bootstrapping
+                    )
+                }
+            }
+        }
+    }
+
+    fun refreshStoragePermission() {
+        val sp = storagePermissionManager ?: return
+        updateState {
+            copy(hasStoragePermission = sp.hasAllFilesAccess())
+        }
+    }
 
     override fun handleIntent(intent: OnboardingIntent) {
         when (intent) {
@@ -35,6 +66,21 @@ class OnboardingViewModel(
             is OnboardingIntent.SelectAllModels -> handleSelectAllModels()
             is OnboardingIntent.DeselectAllModels -> updateState { copy(selectedModelIds = emptySet()) }
             is OnboardingIntent.UpdateModelSearch -> updateState { copy(modelSearchQuery = intent.query) }
+            is OnboardingIntent.StartLinuxInstallation -> {
+                viewModelScope.launch {
+                    linuxRuntimeManager?.startInstallation(intent.force)
+                }
+            }
+            is OnboardingIntent.CancelLinuxInstallation -> {
+                linuxRuntimeManager?.cancelInstallation()
+            }
+            is OnboardingIntent.RequestStoragePermission -> {
+                val intentSettings = storagePermissionManager?.createAllFilesAccessIntent()
+                if (intentSettings != null) {
+                    sendEffect(OnboardingEffect.NavigateToPermissionSettings(intentSettings))
+                }
+            }
+            is OnboardingIntent.CheckStoragePermission -> refreshStoragePermission()
             is OnboardingIntent.CompleteOnboarding -> handleCompleteOnboarding()
         }
     }
@@ -60,8 +106,14 @@ class OnboardingViewModel(
 
             OnboardingStep.MODEL_DISCOVERY -> {
                 if (currentState.selectedModelIds.isNotEmpty()) {
-                    updateState { copy(currentStep = OnboardingStep.COMPLETION) }
+                    refreshStoragePermission()
+                    linuxRuntimeManager?.refreshState()
+                    updateState { copy(currentStep = OnboardingStep.LINUX_SETUP) }
                 }
+            }
+
+            OnboardingStep.LINUX_SETUP -> {
+                updateState { copy(currentStep = OnboardingStep.COMPLETION) }
             }
 
             OnboardingStep.COMPLETION -> {
@@ -75,7 +127,8 @@ class OnboardingViewModel(
             OnboardingStep.WELCOME -> return
             OnboardingStep.PROVIDER_CONFIG -> OnboardingStep.WELCOME
             OnboardingStep.MODEL_DISCOVERY -> OnboardingStep.PROVIDER_CONFIG
-            OnboardingStep.COMPLETION -> OnboardingStep.MODEL_DISCOVERY
+            OnboardingStep.LINUX_SETUP -> OnboardingStep.MODEL_DISCOVERY
+            OnboardingStep.COMPLETION -> OnboardingStep.LINUX_SETUP
         }
         updateState { copy(currentStep = previous) }
     }

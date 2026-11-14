@@ -1,0 +1,195 @@
+package com.example.aiagent.presentation.terminal.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.aiagent.core.designsystem.components.buttons.DestructiveButton
+import com.example.aiagent.core.designsystem.components.status.LoadingIndicator
+import com.example.aiagent.core.designsystem.components.status.ProgressIndicator
+import com.example.aiagent.core.designsystem.icons.AppIcons
+import com.example.aiagent.core.designsystem.theme.AppTheme
+import com.example.aiagent.core.linux.bootstrap.BootstrapState
+
+@Composable
+fun BootstrapProgressContent(
+    state: BootstrapState,
+    modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
+    ) {
+        when (state) {
+            is BootstrapState.CheckingCompatibility -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(size = 20.dp)
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    Text(
+                        text = "Checking device architecture compatibility...",
+                        style = AppTheme.typography.bodyMedium,
+                        color = AppTheme.colors.textPrimary
+                    )
+                }
+            }
+
+            is BootstrapState.Downloading -> {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                    Text(
+                        text = "Downloading ${state.artifactName}",
+                        style = AppTheme.typography.titleSmall,
+                        color = AppTheme.colors.textPrimary
+                    )
+
+                    ProgressIndicator(
+                        progress = state.percent,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val mbDownloaded = state.bytesDownloaded / (1024 * 1024f)
+                        val mbTotal = state.totalBytes / (1024 * 1024f)
+                        if (state.totalBytes > 0) {
+                            Text(
+                                text = "%.1f MB / %.1f MB (%.0f%%)".format(mbDownloaded, mbTotal, state.percent * 100),
+                                style = AppTheme.typography.labelSmall,
+                                color = AppTheme.colors.textSecondary
+                            )
+                        } else {
+                            Text(
+                                text = "Connecting & downloading...",
+                                style = AppTheme.typography.labelSmall,
+                                color = AppTheme.colors.textSecondary
+                            )
+                        }
+
+                        if (state.speedBytesPerSec > 0) {
+                            val speedMb = state.speedBytesPerSec / (1024 * 1024f)
+                            Text(
+                                text = "%.1f MB/s".format(speedMb),
+                                style = AppTheme.typography.labelSmall,
+                                color = AppTheme.colors.textTertiary
+                            )
+                        }
+                    }
+                }
+            }
+
+            is BootstrapState.VerifyingChecksum -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(size = 20.dp)
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    Text(
+                        text = "Verifying cryptographic SHA-256 checksum for ${state.artifactName}...",
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textPrimary
+                    )
+                }
+            }
+
+            is BootstrapState.Extracting -> {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                    Text(
+                        text = "Extracting Linux Filesystem",
+                        style = AppTheme.typography.titleSmall,
+                        color = AppTheme.colors.textPrimary
+                    )
+
+                    ProgressIndicator(
+                        progress = state.percent,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        text = "Unpacking: ${state.currentEntry.takeLast(45)}",
+                        style = AppTheme.typography.labelSmall,
+                        color = AppTheme.colors.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            is BootstrapState.ConfiguringFilesystem -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(size = 20.dp)
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    Text(
+                        text = state.stepDescription,
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textPrimary
+                    )
+                }
+            }
+
+            is BootstrapState.VerifyingRuntime -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(size = 20.dp)
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    Text(
+                        text = "Validating runtime binaries and shell environment...",
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textPrimary
+                    )
+                }
+            }
+
+            is BootstrapState.Completed -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = AppIcons.Check,
+                        contentDescription = null,
+                        tint = AppTheme.colors.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    Text(
+                        text = "Linux userspace successfully installed!",
+                        style = AppTheme.typography.bodyMedium,
+                        color = AppTheme.colors.textPrimary
+                    )
+                }
+            }
+
+            is BootstrapState.Failed -> {
+                Text(
+                    text = "Installation failed: ${state.message}",
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.error
+                )
+            }
+
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(size = 20.dp)
+                    Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    Text(
+                        text = "Preparing Linux environment...",
+                        style = AppTheme.typography.bodyMedium,
+                        color = AppTheme.colors.textPrimary
+                    )
+                }
+            }
+        }
+
+        if (onCancel != null && state !is BootstrapState.Completed && state !is BootstrapState.Failed && state !is BootstrapState.Idle) {
+            DestructiveButton(
+                text = "Cancel Installation",
+                onClick = onCancel,
+                fullWidth = true
+            )
+        }
+    }
+}

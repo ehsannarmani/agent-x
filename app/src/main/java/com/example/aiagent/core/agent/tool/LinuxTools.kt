@@ -524,8 +524,8 @@ class SearchFilesTool(
 }
 
 /**
- * Resolves a guest path (e.g. "/workspace/main.py" or "main.py") to its real location.
- * When pointing to /workspace and an active workspace is present, maps directly to hostPath.
+ * Resolves a guest path (e.g. "/storage/emulated/0/project/main.py", "/workspace/main.py", or "main.py") to its real location.
+ * When pointing to the workspace or /workspace, maps directly to hostPath.
  */
 private fun resolveGuestFile(
     rootfsDir: File,
@@ -541,9 +541,34 @@ private fun resolveGuestFile(
         cwd + normalizedGuest
     }
 
-    if (workspace != null && (effectiveGuest == "/workspace" || effectiveGuest.startsWith("/workspace/"))) {
-        val relative = effectiveGuest.removePrefix("/workspace").trimStart('/')
-        return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+    if (workspace != null) {
+        // 1. Check workspace.guestPath
+        val wsGuest = workspace.guestPath.trimEnd('/')
+        if (effectiveGuest == wsGuest || effectiveGuest.startsWith("$wsGuest/")) {
+            val relative = effectiveGuest.removePrefix(wsGuest).trimStart('/')
+            return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+        }
+
+        // 2. Check workspace.hostPath
+        val wsHost = workspace.hostPath.trimEnd('/')
+        if (effectiveGuest == wsHost || effectiveGuest.startsWith("$wsHost/")) {
+            val relative = effectiveGuest.removePrefix(wsHost).trimStart('/')
+            return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+        }
+
+        // 3. Check /workspace alias
+        if (effectiveGuest == "/workspace" || effectiveGuest.startsWith("/workspace/")) {
+            val relative = effectiveGuest.removePrefix("/workspace").trimStart('/')
+            return if (relative.isEmpty()) File(workspace.hostPath) else File(workspace.hostPath, relative)
+        }
+    }
+
+    // Direct access to host storage if path is in /storage or /sdcard
+    if (effectiveGuest.startsWith("/storage/") || effectiveGuest.startsWith("/sdcard")) {
+        val candidate = File(effectiveGuest)
+        if (candidate.exists() || candidate.parentFile?.exists() == true) {
+            return candidate
+        }
     }
 
     val trimmedRelative = effectiveGuest.trimStart('/')
