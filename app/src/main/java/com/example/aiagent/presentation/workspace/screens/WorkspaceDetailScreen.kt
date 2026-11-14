@@ -156,22 +156,10 @@ fun WorkspaceDetailScreen(
                         }
 
                         Text(
-                            text = "Host Directory: ${workspace?.hostPath ?: "Unknown"}",
+                            text = workspace?.hostPath ?: "Unknown",
                             style = AppTheme.typography.filePath,
                             color = AppTheme.colors.textSecondary
                         )
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Guest PRoot Mount:",
-                                style = AppTheme.typography.bodySmall,
-                                color = AppTheme.colors.textTertiary
-                            )
-                            InlineCode(code = workspace?.guestPath ?: "/workspace")
-                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
