@@ -17,7 +17,9 @@ import kotlinx.serialization.json.putJsonObject
 import timber.log.Timber
 import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
 import java.io.InputStreamReader
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 import kotlin.system.measureTimeMillis
 
@@ -91,34 +93,52 @@ class RunCommandTool(
                 val process = pb.start()
 
                 val stdoutReader = Thread {
-                    process.inputStream.bufferedReader().use { br ->
-                        var line: String? = br.readLine()
-                        var linesCount = 0
-                        while (line != null) {
-                            if (linesCount < 1000 && stdoutOutput.length < 50_000) {
-                                stdoutOutput.append(line).append("\n")
-                            } else {
-                                isTruncated = true
+                    try {
+                        process.inputStream.bufferedReader().use { br ->
+                            var line: String? = br.readLine()
+                            var linesCount = 0
+                            while (line != null) {
+                                if (linesCount < 1000 && stdoutOutput.length < 50_000) {
+                                    stdoutOutput.append(line).append("\n")
+                                    context.onOutputChunk?.invoke(line + "\n", false)
+                                } else {
+                                    isTruncated = true
+                                }
+                                linesCount++
+                                line = br.readLine()
                             }
-                            linesCount++
-                            line = br.readLine()
                         }
+                    } catch (_: InterruptedIOException) {
+                        Timber.d("stdout reader interrupted as process finished or terminated")
+                    } catch (_: IOException) {
+                        Timber.d("stdout stream closed")
+                    } catch (t: Throwable) {
+                        Timber.w(t, "stdout reader error")
                     }
                 }
 
                 val stderrReader = Thread {
-                    process.errorStream.bufferedReader().use { br ->
-                        var line: String? = br.readLine()
-                        var linesCount = 0
-                        while (line != null) {
-                            if (linesCount < 500 && stderrOutput.length < 25_000) {
-                                stderrOutput.append(line).append("\n")
-                            } else {
-                                isTruncated = true
+                    try {
+                        process.errorStream.bufferedReader().use { br ->
+                            var line: String? = br.readLine()
+                            var linesCount = 0
+                            while (line != null) {
+                                if (linesCount < 500 && stderrOutput.length < 25_000) {
+                                    stderrOutput.append(line).append("\n")
+                                    context.onOutputChunk?.invoke(line + "\n", true)
+                                } else {
+                                    isTruncated = true
+                                }
+                                linesCount++
+                                line = br.readLine()
                             }
-                            linesCount++
-                            line = br.readLine()
                         }
+                    } catch (_: InterruptedIOException) {
+                        Timber.d("stderr reader interrupted as process finished or terminated")
+                    } catch (_: IOException) {
+                        Timber.d("stderr stream closed")
+                    } catch (t: Throwable) {
+                        Timber.w(t, "stderr reader error")
                     }
                 }
 

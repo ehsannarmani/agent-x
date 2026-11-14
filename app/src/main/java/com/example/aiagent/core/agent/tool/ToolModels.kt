@@ -32,7 +32,8 @@ data class ToolExecutionContext(
     val runtimeManager: LinuxRuntimeManager,
     val filesystemManager: LinuxFilesystemManager,
     val prootManager: ProotManager,
-    val workspace: Workspace? = null
+    val workspace: Workspace? = null,
+    val onOutputChunk: ((chunk: String, isStderr: Boolean) -> Unit)? = null
 )
 
 data class ToolExecutionResult(

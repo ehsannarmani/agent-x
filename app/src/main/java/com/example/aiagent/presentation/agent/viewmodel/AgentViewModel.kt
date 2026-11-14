@@ -322,6 +322,10 @@ class AgentViewModel(
                 updateToolCardState(event.toolCallId, ToolCardState.RUNNING)
             }
 
+            is AgentEvent.ToolOutputChunk -> {
+                handleToolOutputChunk(event.toolCallId, event.chunk, event.isStderr)
+            }
+
             is AgentEvent.ToolExecutionCompleted -> {
                 completeToolCardActivity(event)
                 sendEffect(AgentEffect.ScrollToBottom)
@@ -484,6 +488,31 @@ class AgentViewModel(
         }
     }
 
+    private fun handleToolOutputChunk(callId: String, chunk: String, isStderr: Boolean) {
+        updateState {
+            val updated = timelineItems.map { item ->
+                when {
+                    item is TimelineItem.CommandActivity && item.callId == callId -> {
+                        if (isStderr) {
+                            item.copy(stderr = (item.stderr + chunk).takeLast(25_000))
+                        } else {
+                            item.copy(stdout = (item.stdout + chunk).takeLast(50_000))
+                        }
+                    }
+                    item is TimelineItem.GenericToolActivity && item.callId == callId -> {
+                        val current = item.resultText ?: ""
+                        item.copy(resultText = (current + chunk).takeLast(25_000))
+                    }
+                    else -> item
+                }
+            }
+            copy(timelineItems = updated)
+        }
+        if (currentState.isAutoScrollEnabled) {
+            sendEffect(AgentEffect.ScrollToBottom)
+        }
+    }
+
     private fun updateToolCardState(callId: String, newState: ToolCardState) {
         updateState {
             val updated = timelineItems.map { item ->
@@ -599,6 +628,129 @@ class AgentViewModel(
                                     id = UUID.randomUUID().toString(),
                                     content = msg.content,
                                     isStreaming = false
+                                )
+                            )
+                        }
+
+                        // Restore any tool calls from assistant message
+                        msg.toolCalls?.forEach { toolCall ->
+                            val callId = toolCall.id
+                            val fnName = toolCall.function.name
+                            val args = toolCall.function.arguments
+                            val jsonObject = runCatching { json.parseToJsonElement(args).jsonObject }.getOrNull()
+
+                            val toolItem: TimelineItem = when (fnName) {
+                                "run_command" -> {
+                                    val cmd = jsonObject?.get("command")?.jsonPrimitive?.content ?: args
+                                    TimelineItem.CommandActivity(
+                                        id = "call_$callId",
+                                        callId = callId,
+                                        command = cmd,
+                                        state = ToolCardState.RUNNING,
+                                        isExpanded = false
+                                    )
+                                }
+                                "read_file" -> {
+                                    val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: ""
+                                    TimelineItem.FileActivity(
+                                        id = "call_$callId",
+                                        callId = callId,
+                                        operation = FileOperationType.READ,
+                                        path = path,
+                                        state = ToolCardState.RUNNING
+                                    )
+                                }
+                                "write_file" -> {
+                                    val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: ""
+                                    val content = jsonObject?.get("content")?.jsonPrimitive?.content
+                                    TimelineItem.FileActivity(
+                                        id = "call_$callId",
+                                        callId = callId,
+                                        operation = FileOperationType.WRITE,
+                                        path = path,
+                                        details = if (content != null) "${content.length} chars" else "",
+                                        previewContent = content?.take(500),
+                                        state = ToolCardState.RUNNING
+                                    )
+                                }
+                                "list_files" -> {
+                                    val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: "/"
+                                    TimelineItem.FileActivity(
+                                        id = "call_$callId",
+                                        callId = callId,
+                                        operation = FileOperationType.LIST,
+                                        path = path,
+                                        state = ToolCardState.RUNNING
+                                    )
+                                }
+                                "search_files" -> {
+                                    val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: "/"
+                                    TimelineItem.FileActivity(
+                                        id = "call_$callId",
+                                        callId = callId,
+                                        operation = FileOperationType.SEARCH,
+                                        path = path,
+                                        state = ToolCardState.RUNNING
+                                    )
+                                }
+                                else -> {
+                                    TimelineItem.GenericToolActivity(
+                                        id = "call_$callId",
+                                        callId = callId,
+                                        toolName = fnName,
+                                        arguments = args,
+                                        state = ToolCardState.RUNNING
+                                    )
+                                }
+                            }
+                            items.add(toolItem)
+                        }
+                    }
+                    "tool" -> {
+                        val targetCallId = msg.toolCallId
+                        val existingIndex = if (targetCallId != null) {
+                            items.indexOfLast {
+                                (it as? TimelineItem.CommandActivity)?.callId == targetCallId ||
+                                (it as? TimelineItem.FileActivity)?.callId == targetCallId ||
+                                (it as? TimelineItem.GenericToolActivity)?.callId == targetCallId
+                            }
+                        } else -1
+
+                        val outputText = msg.content.orEmpty()
+                        val isSuccess = !outputText.startsWith("Process execution failed:") &&
+                                        !outputText.startsWith("Command parameter is required") &&
+                                        !outputText.startsWith("Invalid JSON arguments")
+
+                        if (existingIndex != -1) {
+                            val existing = items[existingIndex]
+                            val updatedItem = when (existing) {
+                                is TimelineItem.CommandActivity -> existing.copy(
+                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    stdout = outputText,
+                                    exitCode = if (isSuccess) 0 else 1
+                                )
+                                is TimelineItem.FileActivity -> existing.copy(
+                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    details = outputText.take(150)
+                                )
+                                is TimelineItem.GenericToolActivity -> existing.copy(
+                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    resultText = outputText,
+                                    isSuccess = isSuccess
+                                )
+                                else -> existing
+                            }
+                            items[existingIndex] = updatedItem
+                        } else {
+                            items.add(
+                                TimelineItem.GenericToolActivity(
+                                    id = UUID.randomUUID().toString(),
+                                    callId = targetCallId ?: UUID.randomUUID().toString(),
+                                    toolName = msg.name ?: "tool",
+                                    arguments = "",
+                                    resultText = outputText,
+                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    isSuccess = isSuccess
                                 )
                             )
                         }

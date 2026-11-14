@@ -335,7 +335,16 @@ class DefaultAgentEngine(
                                 timeoutSeconds = 90,
                                 runtimeManager = runtimeManager,
                                 filesystemManager = filesystemManager,
-                                prootManager = prootManager
+                                prootManager = prootManager,
+                                onOutputChunk = { chunk, isStderr ->
+                                    emitEventSync(
+                                        AgentEvent.ToolOutputChunk(
+                                            toolCallId = toolCall.id,
+                                            chunk = chunk,
+                                            isStderr = isStderr
+                                        )
+                                    )
+                                }
                             )
                             toolInstance.execute(fnArgs, executionContext)
                         } else {

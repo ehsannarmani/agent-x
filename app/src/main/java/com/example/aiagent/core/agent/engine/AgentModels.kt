@@ -58,6 +58,13 @@ sealed interface AgentEvent {
         override val timestamp: Long = System.currentTimeMillis()
     ) : AgentEvent
 
+    data class ToolOutputChunk(
+        val toolCallId: String,
+        val chunk: String,
+        val isStderr: Boolean = false,
+        override val timestamp: Long = System.currentTimeMillis()
+    ) : AgentEvent
+
     data class ToolExecutionCompleted(
         val toolCallId: String,
         val toolName: String,
