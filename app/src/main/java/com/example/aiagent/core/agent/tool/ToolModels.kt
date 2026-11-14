@@ -33,7 +33,8 @@ data class ToolExecutionContext(
     val filesystemManager: LinuxFilesystemManager,
     val prootManager: ProotManager,
     val workspace: Workspace? = null,
-    val onOutputChunk: ((chunk: String, isStderr: Boolean) -> Unit)? = null
+    val onOutputChunk: ((chunk: String, isStderr: Boolean) -> Unit)? = null,
+    val daemonProcessManager: com.example.aiagent.core.linux.daemon.DaemonProcessManager? = null
 )
 
 data class ToolExecutionResult(

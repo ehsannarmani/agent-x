@@ -29,7 +29,7 @@ class RunCommandTool(
 
     override val definition = ToolDefinition(
         name = "run_command",
-        description = "Execute a Linux command inside the Debian PRoot environment. Returns stdout, stderr, and exit code.",
+        description = "Execute a Linux command inside the Debian PRoot environment. Returns stdout, stderr, and exit code. To run long-running servers or background daemons (like 'npm run dev', 'vite', 'python -m http.server', 'node server.js'), set 'is_daemon' to true so the server continues running in the background.",
         parametersSchema = buildJsonObject {
             put("type", "object")
             putJsonObject("properties") {
@@ -45,6 +45,10 @@ class RunCommandTool(
                     put("type", "integer")
                     put("description", "Optional execution timeout in seconds (default 60).")
                 }
+                putJsonObject("is_daemon") {
+                    put("type", "boolean")
+                    put("description", "Set to true for long-running support processes, dev servers, or background services (e.g. 'npm run dev', 'vite', 'node server.js', 'python -m http.server'). When true, the command starts and continues running indefinitely in the background.")
+                }
             }
             putJsonArray("required") {
                 add(kotlinx.serialization.json.JsonPrimitive("command"))
@@ -59,25 +63,140 @@ class RunCommandTool(
             return@withContext ToolExecutionResult.failure("Invalid JSON arguments: ${e.message}")
         }
 
-        val command = rootObj["command"]?.jsonPrimitive?.content ?: ""
-        if (command.isBlank()) {
+        val rawCommand = rootObj["command"]?.jsonPrimitive?.content ?: ""
+        if (rawCommand.isBlank()) {
             return@withContext ToolExecutionResult.failure("Command parameter is required and cannot be empty.")
         }
 
         val workDir = rootObj["working_directory"]?.jsonPrimitive?.content ?: context.workingDirectory
         val timeoutSeconds = rootObj["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: context.timeoutSeconds
 
+        val explicitDaemon = rootObj["is_daemon"]?.jsonPrimitive?.booleanOrNull ?: false
+        val trimmedCommand = rawCommand.trim()
+
+        // Detect if command is wrapped in nohup / background &
+        val nohupMatch = Regex("""^nohup\s+(.*?)\s*(?:>.*?)?\s*&\s*(?:sleep\s+\d+;\s*)?(?:cat\s+.*)?$""").find(trimmedCommand)
+        val cleanCommand: String
+        val isDaemon: Boolean
+
+        if (nohupMatch != null) {
+            cleanCommand = nohupMatch.groupValues[1].trim()
+            isDaemon = true
+        } else if (trimmedCommand.endsWith("&")) {
+            cleanCommand = trimmedCommand.removeSuffix("&").trim()
+            isDaemon = true
+        } else {
+            cleanCommand = trimmedCommand
+            isDaemon = explicitDaemon
+        }
+
+        val daemonMgr = context.daemonProcessManager
+        val effectiveDaemon = isDaemon && daemonMgr != null
+
+        // Stop any previously running daemon in the same directory to avoid port conflicts
+        if (effectiveDaemon) {
+            val stoppedCount = daemonMgr?.stopProcessesForDirectory(workDir) ?: 0
+            if (stoppedCount > 0) {
+                Timber.d("Stopped $stoppedCount previous daemon(s) in $workDir")
+            }
+        }
+
         val profile = context.runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
         val prootCmd = context.prootManager.buildExecuteCommand(
             profile = profile,
-            commandToRun = command,
+            commandToRun = cleanCommand,
             workspace = context.workspace,
-            workingDirectory = workDir
+            workingDirectory = workDir,
+            isDaemon = effectiveDaemon
         )
 
         val fullCommandList = listOf(prootCmd.executable.absolutePath) + prootCmd.arguments
-        Timber.i("Executing agent command in PRoot: $command (timeout: ${timeoutSeconds}s)")
+        Timber.i("Executing agent command in PRoot (daemon=$effectiveDaemon): $cleanCommand (timeout: ${timeoutSeconds}s)")
 
+        // Daemon Execution Branch
+        if (effectiveDaemon && daemonMgr != null) {
+            val startupWaitMs = 4000L
+            val startTime = System.currentTimeMillis()
+            val initialStdout = StringBuilder()
+            val initialStderr = StringBuilder()
+
+            try {
+                val pb = ProcessBuilder(fullCommandList)
+                pb.directory(prootCmd.workingDirectory)
+                pb.environment().putAll(prootCmd.environment)
+                val process = pb.start()
+
+                val stdReader = process.inputStream.bufferedReader()
+                val errReader = process.errorStream.bufferedReader()
+
+                while (System.currentTimeMillis() - startTime < startupWaitMs) {
+                    while (stdReader.ready()) {
+                        val line = stdReader.readLine() ?: break
+                        initialStdout.append(line).append("\n")
+                        context.onOutputChunk?.invoke(line + "\n", false)
+                    }
+                    while (errReader.ready()) {
+                        val line = errReader.readLine() ?: break
+                        initialStderr.append(line).append("\n")
+                        context.onOutputChunk?.invoke(line + "\n", true)
+                    }
+                    if (!process.isAlive) {
+                        break
+                    }
+                    Thread.sleep(150)
+                }
+
+                while (stdReader.ready()) {
+                    val line = stdReader.readLine() ?: break
+                    initialStdout.append(line).append("\n")
+                }
+                while (errReader.ready()) {
+                    val line = errReader.readLine() ?: break
+                    initialStderr.append(line).append("\n")
+                }
+
+                if (!process.isAlive) {
+                    val exitCode = process.exitValue()
+                    val err = initialStderr.toString().trim().ifEmpty { initialStdout.toString().trim() }
+                    return@withContext ToolExecutionResult.failure("Daemon process exited immediately with code $exitCode:\n$err")
+                }
+
+                val daemonInfo = daemonMgr.registerProcess(
+                    command = cleanCommand,
+                    workingDirectory = workDir,
+                    process = process,
+                    initialStdout = initialStdout.toString(),
+                    initialStderr = initialStderr.toString(),
+                    onChunk = context.onOutputChunk
+                )
+
+                val output = buildString {
+                    appendLine("✓ Daemon process started successfully and is running in the background.")
+                    appendLine("Daemon ID: ${daemonInfo.id}")
+                    appendLine("Command: $cleanCommand")
+                    appendLine("Working Directory: $workDir")
+                    if (initialStdout.isNotBlank()) {
+                        appendLine("\n--- Startup Output ---")
+                        appendLine(initialStdout.toString().trim())
+                    }
+                    if (initialStderr.isNotBlank()) {
+                        appendLine("\n--- Stderr ---")
+                        appendLine(initialStderr.toString().trim())
+                    }
+                }
+
+                return@withContext ToolExecutionResult(
+                    success = true,
+                    output = output.trim(),
+                    durationMs = System.currentTimeMillis() - startTime
+                )
+            } catch (t: Throwable) {
+                Timber.e(t, "Failed to launch background daemon")
+                return@withContext ToolExecutionResult.failure("Failed to launch background daemon: ${t.message}")
+            }
+        }
+
+        // Synchronous Command Execution Branch
         var exitCode: Int? = null
         val stdoutOutput = StringBuilder()
         val stderrOutput = StringBuilder()
@@ -196,6 +315,51 @@ class RunCommandTool(
             durationMs = duration,
             isTruncated = isTruncated
         )
+    }
+}
+
+class StopDaemonTool(
+    private val json: Json
+) : AgentTool {
+
+    override val definition = ToolDefinition(
+        name = "stop_daemon",
+        description = "Stop a running background daemon or dev server (e.g. to restart it or free a port).",
+        parametersSchema = buildJsonObject {
+            put("type", "object")
+            putJsonObject("properties") {
+                putJsonObject("daemon_id") {
+                    put("type", "string")
+                    put("description", "Optional daemon ID (e.g. 'daemon-1'). If omitted or 'all', stops all running background daemons.")
+                }
+            }
+        }
+    )
+
+    override suspend fun execute(argumentsJson: String, context: ToolExecutionContext): ToolExecutionResult = withContext(Dispatchers.IO) {
+        val daemonMgr = context.daemonProcessManager
+            ?: return@withContext ToolExecutionResult.failure("Daemon process manager not available.")
+
+        val rootObj = try {
+            json.parseToJsonElement(argumentsJson).jsonObject
+        } catch (_: Exception) {
+            buildJsonObject {}
+        }
+
+        val daemonId = rootObj["daemon_id"]?.jsonPrimitive?.content?.trim()
+        if (daemonId.isNullOrBlank() || daemonId.equals("all", ignoreCase = true)) {
+            val active = daemonMgr.getActiveProcesses()
+            val count = active.size
+            daemonMgr.stopAllProcesses()
+            return@withContext ToolExecutionResult.success("Stopped all $count active background daemon(s).")
+        }
+
+        val stopped = daemonMgr.stopProcess(daemonId)
+        if (stopped) {
+            ToolExecutionResult.success("Successfully stopped daemon '$daemonId'.")
+        } else {
+            ToolExecutionResult.failure("Daemon '$daemonId' not found or was already stopped.")
+        }
     }
 }
 

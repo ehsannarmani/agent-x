@@ -9,6 +9,8 @@ import com.example.aiagent.core.agent.tool.ToolApprovalPolicy
 import com.example.aiagent.core.agent.tool.ToolExecutionContext
 import com.example.aiagent.core.agent.tool.ToolRegistry
 import com.example.aiagent.core.linux.architecture.LinuxArchitectureDetector
+import com.example.aiagent.core.linux.daemon.DaemonProcessManager
+import com.example.aiagent.core.linux.daemon.DefaultDaemonProcessManager
 import com.example.aiagent.core.linux.filesystem.LinuxFilesystemManager
 import com.example.aiagent.core.linux.manager.LinuxRuntimeManager
 import com.example.aiagent.core.linux.proot.ProotManager
@@ -71,7 +73,8 @@ class DefaultAgentEngine(
     private val filesystemManager: LinuxFilesystemManager,
     private val prootManager: ProotManager,
     private val architectureDetector: LinuxArchitectureDetector,
-    private val workspaceSyncManager: WorkspaceSyncManager = DefaultWorkspaceSyncManager()
+    private val workspaceSyncManager: WorkspaceSyncManager = DefaultWorkspaceSyncManager(),
+    private val daemonProcessManager: DaemonProcessManager = DefaultDaemonProcessManager()
 ) : AgentEngine {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -348,6 +351,7 @@ class DefaultAgentEngine(
                                 runtimeManager = runtimeManager,
                                 filesystemManager = filesystemManager,
                                 prootManager = prootManager,
+                                daemonProcessManager = daemonProcessManager,
                                 onOutputChunk = { chunk, isStderr ->
                                     emitEventSync(
                                         AgentEvent.ToolOutputChunk(

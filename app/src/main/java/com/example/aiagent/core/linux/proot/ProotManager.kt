@@ -26,7 +26,8 @@ interface ProotManager {
         profile: RuntimeProfile,
         commandToRun: String,
         workspace: Workspace? = null,
-        workingDirectory: String? = null
+        workingDirectory: String? = null,
+        isDaemon: Boolean = false
     ): ProotCommand
 }
 
@@ -46,7 +47,8 @@ class DefaultProotManager(
             profile = profile,
             targetCommandAndArgs = listOf(defaultShell, "-l"),
             workspace = workspace,
-            workingDirectory = workingDirectory
+            workingDirectory = workingDirectory,
+            isDaemon = false
         )
     }
 
@@ -54,14 +56,16 @@ class DefaultProotManager(
         profile: RuntimeProfile,
         commandToRun: String,
         workspace: Workspace?,
-        workingDirectory: String?
+        workingDirectory: String?,
+        isDaemon: Boolean
     ): ProotCommand {
         val defaultShell = environmentManager.getDefaultShell(profile)
         return buildProotCommand(
             profile = profile,
             targetCommandAndArgs = listOf(defaultShell, "-c", commandToRun),
             workspace = workspace,
-            workingDirectory = workingDirectory
+            workingDirectory = workingDirectory,
+            isDaemon = isDaemon
         )
     }
 
@@ -69,7 +73,8 @@ class DefaultProotManager(
         profile: RuntimeProfile,
         targetCommandAndArgs: List<String>,
         workspace: Workspace? = null,
-        workingDirectory: String? = null
+        workingDirectory: String? = null,
+        isDaemon: Boolean = false
     ): ProotCommand {
         val prootBinary = filesystemManager.getProotBinaryFile(profile)
         val rootfsDir = filesystemManager.getRootfsDir(profile)
@@ -91,8 +96,10 @@ class DefaultProotManager(
         // 3. Emulate System V IPC (shared memory, semaphores, message queues)
         args.add("--sysvipc")
 
-        // 4. Kill all background tracees/subprocesses when execution terminates
-        args.add("--kill-on-exit")
+        // 4. Kill all background tracees/subprocesses on exit (only for non-daemon commands so servers can stay alive)
+        if (!isDaemon) {
+            args.add("--kill-on-exit")
+        }
 
         // 5. Set root directory
         args.add("-r")

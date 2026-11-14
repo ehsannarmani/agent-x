@@ -17,9 +17,12 @@ import com.example.aiagent.core.agent.tool.ListFilesTool
 import com.example.aiagent.core.agent.tool.ReadFileTool
 import com.example.aiagent.core.agent.tool.RunCommandTool
 import com.example.aiagent.core.agent.tool.SearchFilesTool
+import com.example.aiagent.core.agent.tool.StopDaemonTool
 import com.example.aiagent.core.agent.tool.ToolApprovalPolicy
 import com.example.aiagent.core.agent.tool.ToolRegistry
 import com.example.aiagent.core.agent.tool.WriteFileTool
+import com.example.aiagent.core.linux.daemon.DaemonProcessManager
+import com.example.aiagent.core.linux.daemon.DefaultDaemonProcessManager
 import com.example.aiagent.data.agent.local.AppDatabase
 import com.example.aiagent.data.agent.remote.LLMClient
 import com.example.aiagent.data.agent.remote.OkHttpLLMClient
@@ -256,12 +259,14 @@ val appModule = module {
     single<ContextCompressor> { DefaultContextCompressor(llmClient = get()) }
 
     // Tool System & Linux Integration
+    single<DaemonProcessManager> { DefaultDaemonProcessManager() }
     single<ToolApprovalPolicy> { DefaultToolApprovalPolicy(json = get()) }
     single { RunCommandTool(json = get()) }
     single { ReadFileTool(json = get()) }
     single { WriteFileTool(json = get()) }
     single { ListFilesTool(json = get()) }
     single { SearchFilesTool(json = get()) }
+    single { StopDaemonTool(json = get()) }
     single<ToolRegistry> {
         DefaultToolRegistry(
             listOf(
@@ -269,7 +274,8 @@ val appModule = module {
                 get<ReadFileTool>(),
                 get<WriteFileTool>(),
                 get<ListFilesTool>(),
-                get<SearchFilesTool>()
+                get<SearchFilesTool>(),
+                get<StopDaemonTool>()
             )
         )
     }
@@ -290,7 +296,8 @@ val appModule = module {
             filesystemManager = get(),
             prootManager = get(),
             architectureDetector = get(),
-            workspaceSyncManager = get()
+            workspaceSyncManager = get(),
+            daemonProcessManager = get()
         )
     }
 

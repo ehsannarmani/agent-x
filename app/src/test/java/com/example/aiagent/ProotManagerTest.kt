@@ -84,5 +84,29 @@ class ProotManagerTest {
         val cIndex = args.indexOf("-c")
         assertTrue("-c flag missing", cIndex != -1)
         assertEquals("uname -m && apt update", args[cIndex + 1])
+        assertTrue("Non-daemon execution must contain --kill-on-exit", args.contains("--kill-on-exit"))
+    }
+
+    @Test
+    fun buildExecuteCommand_withDaemon_omitsKillOnExit() {
+        val mockBase = File("/data/user/0/com.example.aiagent/files/linux")
+        val mockRootfs = File(mockBase, "distributions/debian-arm64/rootfs")
+        val mockProot = File(mockBase, "runtime/proot")
+        val mockTemp = File(mockBase, "tmp")
+
+        every { filesystemManager.getRootfsDir(any()) } returns mockRootfs
+        every { filesystemManager.getProotBinaryFile(any()) } returns mockProot
+        every { filesystemManager.getTempDir() } returns mockTemp
+        every { filesystemManager.getRuntimeBinDir() } returns File(mockBase, "runtime")
+
+        val cmd = prootManager.buildExecuteCommand(
+            profile = RuntimeProfile.DEBIAN_ARM64,
+            commandToRun = "npm run dev",
+            isDaemon = true
+        )
+
+        val args = cmd.arguments
+        org.junit.Assert.assertFalse("Daemon execution must omit --kill-on-exit", args.contains("--kill-on-exit"))
+        assertTrue("Daemon execution must retain --sysvipc", args.contains("--sysvipc"))
     }
 }
