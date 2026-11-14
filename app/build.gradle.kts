@@ -6,12 +6,12 @@ plugins {
 }
 
 android {
-    namespace = "com.example.aiagent"
+    namespace = "io.github.ehsannarmani.agentx"
     compileSdk = 37
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "com.example.aiagent"
+        applicationId = "io.github.ehsannarmani.agentx"
         minSdk = 24
         targetSdk = 28
         versionCode = 1

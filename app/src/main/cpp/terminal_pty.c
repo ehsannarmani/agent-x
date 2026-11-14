@@ -107,7 +107,7 @@ static int create_subprocess(JNIEnv* env,
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_aiagent_core_linux_terminal_pty_NativePty_createSubprocess(
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_createSubprocess(
         JNIEnv* env,
         jclass PTY_UNUSED(clazz),
         jstring cmd,
@@ -173,7 +173,7 @@ Java_com_example_aiagent_core_linux_terminal_pty_NativePty_createSubprocess(
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_aiagent_core_linux_terminal_pty_NativePty_setPtyWindowSize(
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_setPtyWindowSize(
         JNIEnv* PTY_UNUSED(env),
         jclass PTY_UNUSED(clazz),
         jint fd,
@@ -190,7 +190,7 @@ Java_com_example_aiagent_core_linux_terminal_pty_NativePty_setPtyWindowSize(
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_aiagent_core_linux_terminal_pty_NativePty_waitFor(
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_waitFor(
         JNIEnv* PTY_UNUSED(env),
         jclass PTY_UNUSED(clazz),
         jint pid)
@@ -207,7 +207,7 @@ Java_com_example_aiagent_core_linux_terminal_pty_NativePty_waitFor(
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_aiagent_core_linux_terminal_pty_NativePty_close(
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_close(
         JNIEnv* PTY_UNUSED(env),
         jclass PTY_UNUSED(clazz),
         jint fileDescriptor)
