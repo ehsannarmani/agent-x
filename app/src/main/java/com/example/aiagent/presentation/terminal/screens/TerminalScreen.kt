@@ -139,14 +139,19 @@ fun TerminalScreen(
     // Auto-scroll to bottom when new transcript lines arrive
     LaunchedEffect(state.transcriptLines.size) {
         if (state.transcriptLines.isNotEmpty()) {
-            listState.animateScrollToItem(state.transcriptLines.size - 1)
+            runCatching {
+                listState.animateScrollToItem(state.transcriptLines.size - 1)
+            }
         }
     }
 
-    // Auto-focus soft keyboard when entering terminal
+    // Auto-focus soft keyboard when entering terminal after layout pass completes
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
+        kotlinx.coroutines.delay(200)
+        runCatching {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
     }
 
     Scaffold(
@@ -195,8 +200,10 @@ fun TerminalScreen(
                     onToggleAlt = { onIntent(TerminalIntent.ToggleAlt) },
                     onSendKey = { onIntent(TerminalIntent.SendSpecialKey(it)) },
                     onOpenKeyboard = {
-                        focusRequester.requestFocus()
-                        keyboardController?.show()
+                        runCatching {
+                            focusRequester.requestFocus()
+                            keyboardController?.show()
+                        }
                     }
                 )
             }
@@ -211,8 +218,10 @@ fun TerminalScreen(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
+                    runCatching {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
                 }
         ) {
             // Invisible native text captor that streams keystrokes directly to the PTY
@@ -239,7 +248,8 @@ fun TerminalScreen(
                     )
                 },
                 modifier = Modifier
-                    .size(0.dp)
+                    .size(1.dp)
+                    .alpha(0.001f)
                     .focusRequester(focusRequester)
                     .onKeyEvent { keyEvent ->
                         if (keyEvent.type == KeyEventType.KeyDown) {
