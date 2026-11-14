@@ -122,6 +122,13 @@ class TerminalViewModel(
                     updateState { copy(commandInput = "") }
                 }
             }
+            is TerminalIntent.SendInput -> {
+                handleSendInput(intent.text)
+            }
+            is TerminalIntent.SendRawBytes -> {
+                val session = runtimeManager.sessionManager.getActiveSession() ?: launchSession()
+                session.writeRaw(intent.bytes)
+            }
             is TerminalIntent.SendSpecialKey -> {
                 handleSpecialKey(intent.key)
             }
@@ -143,6 +150,26 @@ class TerminalViewModel(
                     runtimeManager.startInstallation(forceReinstall = true)
                 }
             }
+        }
+    }
+
+    private fun handleSendInput(text: String) {
+        val session = runtimeManager.sessionManager.getActiveSession() ?: launchSession()
+        if (currentState.isCtrlActive && text.isNotEmpty()) {
+            val firstChar = text[0].uppercaseChar()
+            if (firstChar in 'A'..'Z') {
+                val ctrlByte = (firstChar.code - 'A'.code + 1).toByte()
+                session.writeRaw(byteArrayOf(ctrlByte))
+            } else {
+                session.writeRaw(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+            }
+            updateState { copy(isCtrlActive = false) }
+        } else if (currentState.isAltActive && text.isNotEmpty()) {
+            val bytes = byteArrayOf(0x1b) + text.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+            session.writeRaw(bytes)
+            updateState { copy(isAltActive = false) }
+        } else {
+            session.writeRaw(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
         }
     }
 

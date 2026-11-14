@@ -22,6 +22,8 @@ sealed interface TerminalIntent {
     data object LaunchTerminalSession : TerminalIntent
     data class UpdateCommandInput(val text: String) : TerminalIntent
     data object ExecuteCommand : TerminalIntent
+    data class SendInput(val text: String) : TerminalIntent
+    data class SendRawBytes(val bytes: ByteArray) : TerminalIntent
     data class SendSpecialKey(val key: TerminalKey) : TerminalIntent
     data object ToggleCtrl : TerminalIntent
     data object ToggleAlt : TerminalIntent

@@ -14,6 +14,8 @@ enum class TerminalKey(val sequence: ByteArray, val label: String) {
     ARROW_LEFT(byteArrayOf(0x1b, 0x5b, 0x44), "←"),
     PAGE_UP(byteArrayOf(0x1b, 0x5b, 0x35, 0x7e), "PgUp"),
     PAGE_DOWN(byteArrayOf(0x1b, 0x5b, 0x36, 0x7e), "PgDn"),
+    SPACE(byteArrayOf(0x20), "Space"),
+    ENTER(byteArrayOf(0x0d), "Enter"),
     CLEAR(byteArrayOf(), "Clear")
 }
 

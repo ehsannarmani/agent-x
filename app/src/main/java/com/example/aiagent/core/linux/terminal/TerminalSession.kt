@@ -74,26 +74,101 @@ class TerminalSession(
 
     @Synchronized
     private fun processOutputChunk(chunk: String) {
-        val sanitized = chunk.replace("\r\n", "\n").replace("\r", "\n")
-        var startIndex = 0
-
-        while (startIndex < sanitized.length) {
-            val nextNewline = sanitized.indexOf('\n', startIndex)
-            if (nextNewline != -1) {
-                lineBuffer.append(sanitized.substring(startIndex, nextNewline))
-                appendLine(lineBuffer.toString())
-                lineBuffer.clear()
-                startIndex = nextNewline + 1
-            } else {
-                lineBuffer.append(sanitized.substring(startIndex))
-                break
+        var i = 0
+        val len = chunk.length
+        while (i < len) {
+            val c = chunk[i]
+            when {
+                c == '\r' -> {
+                    if (i + 1 < len && chunk[i + 1] == '\n') {
+                        // CRLF: standard line break
+                        appendLine(lineBuffer.toString())
+                        lineBuffer.clear()
+                        i += 2
+                        continue
+                    } else {
+                        // Lone CR: return cursor to beginning of current line to allow in-place overwrite
+                        lineBuffer.clear()
+                        i++
+                    }
+                }
+                c == '\n' -> {
+                    appendLine(lineBuffer.toString())
+                    lineBuffer.clear()
+                    i++
+                }
+                c == '\b' || c == '\u007F' -> {
+                    if (lineBuffer.isNotEmpty()) {
+                        lineBuffer.deleteCharAt(lineBuffer.length - 1)
+                    }
+                    i++
+                }
+                c == '\u001B' -> {
+                    // ANSI Escape sequences (CSI, OSC, etc.)
+                    if (i + 1 < len && chunk[i + 1] == '[') {
+                        var j = i + 2
+                        while (j < len && (chunk[j] in '0'..'9' || chunk[j] == ';' || chunk[j] == '?' || chunk[j] == ' ')) {
+                            j++
+                        }
+                        if (j < len) {
+                            val cmdChar = chunk[j]
+                            val param = chunk.substring(i + 2, j)
+                            handleCsiSequence(param, cmdChar)
+                            i = j + 1
+                            continue
+                        }
+                    } else if (i + 1 < len && chunk[i + 1] == ']') {
+                        var j = i + 2
+                        while (j < len && chunk[j] != '\u0007' && chunk[j] != '\u001B') {
+                            j++
+                        }
+                        i = if (j < len) j + 1 else len
+                        continue
+                    }
+                    i++
+                }
+                else -> {
+                    lineBuffer.append(c)
+                    i++
+                }
             }
         }
 
         // Emit current active line if buffer has partial line (e.g. command prompt "root@localhost:~# ")
-        if (lineBuffer.isNotEmpty()) {
-            val currentLines = lines.toList() + lineBuffer.toString()
-            _transcriptLines.value = currentLines
+        val currentLines = if (lineBuffer.isNotEmpty()) {
+            lines.toList() + lineBuffer.toString()
+        } else {
+            lines.toList()
+        }
+        _transcriptLines.value = currentLines
+    }
+
+    private fun handleCsiSequence(param: String, cmdChar: Char) {
+        when (cmdChar) {
+            'A' -> {
+                // Cursor Up: move back to previous line in interactive menus (like gh auth login)
+                val count = param.toIntOrNull() ?: 1
+                repeat(count) {
+                    if (lineBuffer.isNotEmpty()) {
+                        lineBuffer.clear()
+                    } else if (lines.isNotEmpty()) {
+                        val last = lines.removeAt(lines.size - 1)
+                        lineBuffer.setLength(0)
+                        lineBuffer.append(last)
+                    }
+                }
+            }
+            'K' -> {
+                // Clear Line (0 = to end, 1 = from start, 2 = all)
+                lineBuffer.clear()
+            }
+            'J' -> {
+                // Clear Screen
+                if (param == "2" || param == "3") {
+                    lines.clear()
+                    lineBuffer.clear()
+                }
+            }
         }
     }
 
