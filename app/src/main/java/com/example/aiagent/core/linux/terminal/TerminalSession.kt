@@ -97,6 +97,13 @@ class TerminalSession(
                     lineBuffer.clear()
                     i++
                 }
+                // Universal terminal backspace idiom: \b \b (BS + Space + BS)
+                (c == '\b' || c == '\u007F') && i + 2 < len && chunk[i + 1] == ' ' && (chunk[i + 2] == '\b' || chunk[i + 2] == '\u007F') -> {
+                    if (lineBuffer.isNotEmpty()) {
+                        lineBuffer.deleteCharAt(lineBuffer.length - 1)
+                    }
+                    i += 3
+                }
                 c == '\b' || c == '\u007F' -> {
                     if (lineBuffer.isNotEmpty()) {
                         lineBuffer.deleteCharAt(lineBuffer.length - 1)
@@ -113,7 +120,12 @@ class TerminalSession(
                         if (j < len) {
                             val cmdChar = chunk[j]
                             val param = chunk.substring(i + 2, j)
-                            handleCsiSequence(param, cmdChar)
+                            if (cmdChar == 'm') {
+                                // SGR color / style sequence: retain in lineBuffer for rich ANSI rendering
+                                lineBuffer.append(chunk.substring(i, j + 1))
+                            } else {
+                                handleCsiSequence(param, cmdChar)
+                            }
                             i = j + 1
                             continue
                         }
@@ -158,9 +170,20 @@ class TerminalSession(
                     }
                 }
             }
+            'D' -> {
+                // Cursor Left: move backwards and remove characters from active line
+                val count = param.toIntOrNull() ?: 1
+                repeat(count) {
+                    if (lineBuffer.isNotEmpty()) {
+                        lineBuffer.deleteCharAt(lineBuffer.length - 1)
+                    }
+                }
+            }
             'K' -> {
-                // Clear Line (0 = to end, 1 = from start, 2 = all)
-                lineBuffer.clear()
+                // Clear Line (0 = to end of line, 1 = from start, 2 = all)
+                if (param == "2") {
+                    lineBuffer.clear()
+                }
             }
             'J' -> {
                 // Clear Screen

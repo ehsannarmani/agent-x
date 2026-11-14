@@ -25,6 +25,15 @@ interface AgentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateWorkspace(workspace: WorkspaceEntity)
 
+    @Query("SELECT * FROM workspaces ORDER BY lastOpenedAt DESC")
+    suspend fun getAllWorkspacesList(): List<WorkspaceEntity>
+
+    @Query("UPDATE workspaces SET id = :newId, guestPath = :newGuestPath WHERE id = :oldId")
+    suspend fun updateWorkspaceIdAndGuestPath(oldId: String, newId: String, newGuestPath: String)
+
+    @Query("UPDATE agent_sessions SET workspaceId = :newId WHERE workspaceId = :oldId")
+    suspend fun updateSessionWorkspaceId(oldId: String, newId: String)
+
     @Query("UPDATE workspaces SET lastOpenedAt = :timestamp WHERE id = :id")
     suspend fun updateWorkspaceLastOpened(id: String, timestamp: Long)
 

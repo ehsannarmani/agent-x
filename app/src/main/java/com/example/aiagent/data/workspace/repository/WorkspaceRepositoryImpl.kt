@@ -30,6 +30,7 @@ class WorkspaceRepositoryImpl(
     }
 
     override suspend fun getActiveWorkspace(): Workspace? {
+        migrateLongWorkspaceIds()
         val current = _activeWorkspaceFlow.value
         if (current != null && current.existsOnHost) {
             return current
@@ -59,7 +60,7 @@ class WorkspaceRepositoryImpl(
         guestPath: String?
     ): Workspace {
         val dir = File(hostPath).apply { mkdirs() }
-        val id = UUID.randomUUID().toString()
+        val id = UUID.randomUUID().toString().take(8)
         val now = System.currentTimeMillis()
         val effectiveGuestPath = if (!guestPath.isNullOrBlank() && guestPath != "/workspace" && guestPath != hostPath) {
             guestPath
@@ -78,6 +79,26 @@ class WorkspaceRepositoryImpl(
         val domain = entity.toDomain()
         _activeWorkspaceFlow.value = domain
         return domain
+    }
+
+    private suspend fun migrateLongWorkspaceIds() {
+        try {
+            val list = agentDao.getAllWorkspacesList()
+            for (ws in list) {
+                if (ws.id.length > 8 && ws.id.contains("-")) {
+                    val shortId = ws.id.substringBefore("-").take(8)
+                    val newGuestPath = if (ws.guestPath.startsWith("/root/workspaces/")) {
+                        "/root/workspaces/$shortId"
+                    } else {
+                        ws.guestPath
+                    }
+                    agentDao.updateWorkspaceIdAndGuestPath(ws.id, shortId, newGuestPath)
+                    agentDao.updateSessionWorkspaceId(ws.id, shortId)
+                }
+            }
+        } catch (_: Throwable) {
+            // Ignore non-fatal migration errors
+        }
     }
 
     override suspend fun deleteWorkspace(id: String) {
@@ -129,13 +150,16 @@ class WorkspaceRepositoryImpl(
 
     private fun WorkspaceEntity.toDomain(): Workspace {
         val file = File(hostPath)
+        val shortId = if (id.length > 8 && id.contains("-")) id.substringBefore("-").take(8) else id
         val effectiveGuestPath = if (guestPath.isBlank() || guestPath == "/workspace" || guestPath == hostPath || guestPath.startsWith("/storage/")) {
-            "/root/workspaces/$id"
+            "/root/workspaces/$shortId"
+        } else if (guestPath.startsWith("/root/workspaces/") && guestPath.contains("-")) {
+            "/root/workspaces/$shortId"
         } else {
             guestPath
         }
         return Workspace(
-            id = id,
+            id = shortId,
             name = name,
             hostPath = hostPath,
             guestPath = effectiveGuestPath,

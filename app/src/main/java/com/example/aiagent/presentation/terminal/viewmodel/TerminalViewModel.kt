@@ -26,6 +26,7 @@ class TerminalViewModel(
     private var sessionObserveJob: Job? = null
     private var targetWorkspaceId: String? = null
     private var targetWorkDir: String? = null
+    private var activeSessionWorkspaceId: String? = null
 
     init {
         observeRuntimeState()
@@ -87,12 +88,16 @@ class TerminalViewModel(
                 targetWorkspaceId = intent.workspaceId
                 targetWorkDir = intent.workingDirectory
                 val session = runtimeManager.sessionManager.getActiveSession()
-                if (session == null) {
+                if (session == null || !session.isRunning.value) {
                     if (currentState.runtimeState is RuntimeState.Ready) {
+                        activeSessionWorkspaceId = intent.workspaceId
                         launchSession()
                     }
-                } else if (!intent.workingDirectory.isNullOrBlank() && session.isRunning.value) {
-                    session.writeCommand("cd \"${intent.workingDirectory}\"")
+                } else if (intent.workspaceId != null && intent.workspaceId != activeSessionWorkspaceId) {
+                    activeSessionWorkspaceId = intent.workspaceId
+                    launchSession()
+                } else {
+                    activeSessionWorkspaceId = intent.workspaceId
                 }
             }
             is TerminalIntent.StartInstallation -> {

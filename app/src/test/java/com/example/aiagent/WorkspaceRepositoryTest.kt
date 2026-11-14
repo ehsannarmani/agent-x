@@ -87,6 +87,7 @@ class WorkspaceRepositoryTest {
         val targetDir = File(mockProjectsDir, "custom_project")
         val created = repository.createWorkspace("Custom Project", targetDir.absolutePath)
 
+        assertEquals(8, created.id.length)
         assertEquals("Custom Project", created.name)
         assertEquals(targetDir.absolutePath, created.hostPath)
         assertEquals("/root/workspaces/${created.id}", created.guestPath)

@@ -53,11 +53,16 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aiagent.core.designsystem.components.buttons.IconButton
@@ -74,12 +79,19 @@ import com.example.aiagent.core.linux.terminal.TerminalKey
 import com.example.aiagent.presentation.terminal.model.TerminalIntent
 import com.example.aiagent.presentation.terminal.model.TerminalUiState
 
-private val TerminalBgColor = Color(0xFF070B0E)
-private val TerminalPrimaryGreen = Color(0xFF22C55E) // Phosphor Terminal Green
-private val TerminalBrightGreen = Color(0xFF4ADE80)  // Highlight / Prompt Green
-private val TerminalDimGreen = Color(0xFF166534)     // Muted Green
-private val TerminalBarBg = Color(0xFF0F171F)
+private val TerminalBgColor = Color(0xFF0B0F14)       // Deep Obsidian Dark Background
+private val TerminalDefaultText = Color(0xFFE6EDF3)   // Crisp Off-White for standard output
+private val TerminalPrimaryGreen = Color(0xFF22C55E)  // Phosphor Green for prompt symbols
+private val TerminalBrightGreen = Color(0xFF4ADE80)   // Mint / Bright Green for user@host & commands
+private val TerminalDimGreen = Color(0xFF166534)     // Border / Subtle Green
+private val TerminalCyan = Color(0xFF38BDF8)          // Sky Blue / Cyan for directories & paths
+private val TerminalPurple = Color(0xFFC084FC)        // Lavender for CLI flags & options
+private val TerminalYellow = Color(0xFFFBBF24)        // Amber / Yellow for warnings & quotes
+private val TerminalRed = Color(0xFFF87171)           // Vibrant Red for errors & failures
+private val TerminalGray = Color(0xFF64748B)          // Slate Gray for system messages & colons
+private val TerminalBarBg = Color(0xFF0F1722)
 private val TerminalBorderGreen = Color(0xFF1E3A2F)
+private const val INPUT_BUFFER_SENTINEL = "          " // 10 spaces buffer for reliable IME backspaces
 
 @Composable
 fun TerminalScreen(
@@ -103,7 +115,14 @@ fun TerminalScreen(
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    var inputBuffer by remember { mutableStateOf(TextFieldValue("")) }
+    var inputBuffer by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = INPUT_BUFFER_SENTINEL,
+                selection = TextRange(INPUT_BUFFER_SENTINEL.length)
+            )
+        )
+    }
 
     // Blinking cursor animation
     val infiniteTransition = rememberInfiniteTransition(label = "terminalCursor")
@@ -196,29 +215,31 @@ fun TerminalScreen(
                     keyboardController?.show()
                 }
         ) {
-            // Hidden native text captor that streams keystrokes directly to the PTY
+            // Invisible native text captor that streams keystrokes directly to the PTY
             BasicTextField(
                 value = inputBuffer,
                 onValueChange = { newValue ->
                     val newText = newValue.text
-                    val oldText = inputBuffer.text
+                    val oldLen = INPUT_BUFFER_SENTINEL.length
                     when {
-                        newText.length > oldText.length -> {
-                            val typed = newText.substring(oldText.length)
+                        newText.length > oldLen -> {
+                            val typed = newText.substring(oldLen)
                             onIntent(TerminalIntent.SendInput(typed))
                         }
-                        newText.length < oldText.length -> {
-                            val deletedCount = oldText.length - newText.length
+                        newText.length < oldLen -> {
+                            val deletedCount = oldLen - newText.length
                             repeat(deletedCount) {
                                 onIntent(TerminalIntent.SendRawBytes(byteArrayOf(0x7F)))
                             }
                         }
                     }
-                    inputBuffer = TextFieldValue("")
+                    inputBuffer = TextFieldValue(
+                        text = INPUT_BUFFER_SENTINEL,
+                        selection = TextRange(INPUT_BUFFER_SENTINEL.length)
+                    )
                 },
                 modifier = Modifier
-                    .size(1.dp)
-                    .alpha(0.01f)
+                    .size(0.dp)
                     .focusRequester(focusRequester)
                     .onKeyEvent { keyEvent ->
                         if (keyEvent.type == KeyEventType.KeyDown) {
@@ -263,6 +284,7 @@ fun TerminalScreen(
                             }
                         } else false
                     },
+                cursorBrush = SolidColor(Color.Transparent),
                 keyboardOptions = KeyboardOptions(
                     autoCorrectEnabled = false,
                     keyboardType = KeyboardType.Ascii,
@@ -309,45 +331,34 @@ private fun TerminalLineText(
     cursorAlpha: Float = 1f,
     isSessionRunning: Boolean = true
 ) {
-    val cleanLine = stripAnsiControlSequences(line)
-    val isPrompt = cleanLine.startsWith("root@") || cleanLine.startsWith("$") || cleanLine.startsWith("#")
-    val isError = cleanLine.contains("error", ignoreCase = true) || cleanLine.contains("failed", ignoreCase = true)
-
-    val textColor = when {
-        isPrompt -> TerminalBrightGreen
-        isError -> Color(0xFFF87171)
-        cleanLine.startsWith("[Process") -> Color(0xFF4B7A5C)
-        else -> TerminalPrimaryGreen
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = cleanLine,
-            style = AppTheme.typography.code.copy(
-                fontSize = 12.5.sp,
-                lineHeight = 17.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = if (isPrompt) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = textColor
-        )
-
-        // Show blinking block cursor on the very last line of active session
+    val styledText = remember(line, isLastLine, cursorAlpha, isSessionRunning) {
+        val base = parseTerminalLine(line)
         if (isLastLine && isSessionRunning) {
-            Text(
-                text = "█",
-                style = AppTheme.typography.code.copy(
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    fontFamily = FontFamily.Monospace
-                ),
-                color = TerminalPrimaryGreen.copy(alpha = cursorAlpha)
-            )
+            buildAnnotatedString {
+                append(base)
+                withStyle(
+                    SpanStyle(
+                        color = TerminalBrightGreen.copy(alpha = cursorAlpha),
+                        fontWeight = FontWeight.Bold
+                    )
+                ) {
+                    append("█")
+                }
+            }
+        } else {
+            base
         }
     }
+
+    Text(
+        text = styledText,
+        modifier = Modifier.fillMaxWidth(),
+        style = AppTheme.typography.code.copy(
+            fontSize = 12.5.sp,
+            lineHeight = 17.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    )
 }
 
 @Composable
@@ -467,6 +478,13 @@ private fun TerminalAccessoryBar(
             onClick = { onSendKey(TerminalKey.ENTER) }
         )
 
+        // Backspace
+        TerminalKeyChip(
+            label = "⌫",
+            isAccent = true,
+            onClick = { onSendKey(TerminalKey.BACKSPACE) }
+        )
+
         // Interrupt Ctrl+C
         TerminalKeyChip(
             label = "CTRL+C",
@@ -531,6 +549,208 @@ private fun TerminalKeyChip(
             ),
             color = contentColor
         )
+    }
+}
+
+/**
+ * Parses a terminal transcript line into a rich [AnnotatedString].
+ * Preserves and translates real ANSI SGR color codes when present;
+ * otherwise applies intelligent semantic syntax highlighting for prompts, commands, errors, and warnings.
+ */
+private fun parseTerminalLine(line: String): AnnotatedString {
+    return if (line.contains("\u001B[")) {
+        parseAnsiToAnnotatedString(line)
+    } else {
+        parseSemanticLine(line)
+    }
+}
+
+private fun parseAnsiToAnnotatedString(rawText: String): AnnotatedString {
+    return buildAnnotatedString {
+        var currentColor = TerminalDefaultText
+        var currentWeight = FontWeight.Normal
+        var i = 0
+        val len = rawText.length
+
+        while (i < len) {
+            val c = rawText[i]
+            if (c == '\u001B' && i + 1 < len && rawText[i + 1] == '[') {
+                var j = i + 2
+                while (j < len && (rawText[j] in '0'..'9' || rawText[j] == ';')) {
+                    j++
+                }
+                if (j < len) {
+                    val cmd = rawText[j]
+                    val params = rawText.substring(i + 2, j).split(';').mapNotNull { it.toIntOrNull() }
+                    if (cmd == 'm') {
+                        if (params.isEmpty() || params.contains(0)) {
+                            currentColor = TerminalDefaultText
+                            currentWeight = FontWeight.Normal
+                        }
+                        for (p in params) {
+                            when (p) {
+                                0 -> { currentColor = TerminalDefaultText; currentWeight = FontWeight.Normal }
+                                1 -> currentWeight = FontWeight.Bold
+                                2 -> currentWeight = FontWeight.Normal
+                                30 -> currentColor = Color(0xFF64748B)
+                                31 -> currentColor = TerminalRed
+                                32 -> currentColor = TerminalPrimaryGreen
+                                33 -> currentColor = TerminalYellow
+                                34 -> currentColor = Color(0xFF60A5FA)
+                                35 -> currentColor = TerminalPurple
+                                36 -> currentColor = TerminalCyan
+                                37 -> currentColor = Color(0xFFE2E8F0)
+                                39 -> currentColor = TerminalDefaultText
+                                90 -> currentColor = Color(0xFF94A3B8)
+                                91 -> currentColor = Color(0xFFFCA5A5)
+                                92 -> currentColor = TerminalBrightGreen
+                                93 -> currentColor = Color(0xFFFDE047)
+                                94 -> currentColor = Color(0xFF93C5FD)
+                                95 -> currentColor = Color(0xFFE9D5FF)
+                                96 -> currentColor = Color(0xFF7DD3FC)
+                                97 -> currentColor = Color(0xFFFFFFFF)
+                            }
+                        }
+                    }
+                    i = j + 1
+                    continue
+                }
+            } else if (c == '\u001B') {
+                i++
+                continue
+            }
+            withStyle(SpanStyle(color = currentColor, fontWeight = currentWeight)) {
+                append(c)
+            }
+            i++
+        }
+    }
+}
+
+private fun parseSemanticLine(cleanLine: String): AnnotatedString {
+    return buildAnnotatedString {
+        when {
+            cleanLine.startsWith("[Process") -> {
+                withStyle(SpanStyle(color = TerminalGray, fontWeight = FontWeight.Normal)) {
+                    append(cleanLine)
+                }
+            }
+            cleanLine.contains("@") && (cleanLine.contains("#") || cleanLine.contains("$")) -> {
+                val promptEndIdx = when {
+                    cleanLine.contains("# ") -> cleanLine.indexOf("# ") + 2
+                    cleanLine.contains("$ ") -> cleanLine.indexOf("$ ") + 2
+                    cleanLine.endsWith("#") -> cleanLine.length
+                    cleanLine.endsWith("$") -> cleanLine.length
+                    else -> -1
+                }
+
+                if (promptEndIdx != -1) {
+                    val promptPart = cleanLine.substring(0, promptEndIdx)
+                    val commandPart = cleanLine.substring(promptEndIdx)
+
+                    val colonIdx = promptPart.indexOf(':')
+                    if (colonIdx != -1) {
+                        val userHost = promptPart.substring(0, colonIdx)
+                        val rest = promptPart.substring(colonIdx + 1)
+
+                        withStyle(SpanStyle(color = TerminalBrightGreen, fontWeight = FontWeight.SemiBold)) {
+                            append(userHost)
+                        }
+                        withStyle(SpanStyle(color = TerminalGray)) {
+                            append(":")
+                        }
+                        val hashIdx = rest.indexOfAny(charArrayOf('#', '$'))
+                        if (hashIdx != -1) {
+                            val pathPart = rest.substring(0, hashIdx)
+                            val symbolPart = rest.substring(hashIdx)
+                            withStyle(SpanStyle(color = TerminalCyan, fontWeight = FontWeight.Medium)) {
+                                append(pathPart)
+                            }
+                            withStyle(SpanStyle(color = TerminalPrimaryGreen, fontWeight = FontWeight.Bold)) {
+                                append(symbolPart)
+                            }
+                        } else {
+                            withStyle(SpanStyle(color = TerminalCyan)) {
+                                append(rest)
+                            }
+                        }
+                    } else {
+                        withStyle(SpanStyle(color = TerminalBrightGreen, fontWeight = FontWeight.SemiBold)) {
+                            append(promptPart)
+                        }
+                    }
+
+                    if (commandPart.isNotEmpty()) {
+                        highlightCommandLine(commandPart)
+                    }
+                } else {
+                    withStyle(SpanStyle(color = TerminalDefaultText)) {
+                        append(cleanLine)
+                    }
+                }
+            }
+            cleanLine.contains("error", ignoreCase = true) ||
+            cleanLine.contains("failed", ignoreCase = true) ||
+            cleanLine.contains("fatal", ignoreCase = true) ||
+            cleanLine.contains("command not found", ignoreCase = true) ||
+            cleanLine.contains("Permission denied", ignoreCase = true) ||
+            cleanLine.contains("ERR!", ignoreCase = true) ||
+            cleanLine.contains("No such file", ignoreCase = true) -> {
+                withStyle(SpanStyle(color = TerminalRed, fontWeight = FontWeight.Normal)) {
+                    append(cleanLine)
+                }
+            }
+            cleanLine.contains("warning", ignoreCase = true) ||
+            cleanLine.contains("warn", ignoreCase = true) ||
+            cleanLine.contains("deprecated", ignoreCase = true) -> {
+                withStyle(SpanStyle(color = TerminalYellow, fontWeight = FontWeight.Normal)) {
+                    append(cleanLine)
+                }
+            }
+            cleanLine.startsWith("success", ignoreCase = true) ||
+            cleanLine.contains("Done in", ignoreCase = true) ||
+            cleanLine.contains("BUILD SUCCESSFUL", ignoreCase = true) -> {
+                withStyle(SpanStyle(color = TerminalBrightGreen, fontWeight = FontWeight.SemiBold)) {
+                    append(cleanLine)
+                }
+            }
+            else -> {
+                withStyle(SpanStyle(color = TerminalDefaultText, fontWeight = FontWeight.Normal)) {
+                    append(cleanLine)
+                }
+            }
+        }
+    }
+}
+
+private fun AnnotatedString.Builder.highlightCommandLine(cmdLine: String) {
+    val tokens = cmdLine.split(" ")
+    var isFirst = true
+    tokens.forEachIndexed { index, token ->
+        if (index > 0) append(" ")
+        when {
+            isFirst && token.isNotBlank() -> {
+                withStyle(SpanStyle(color = TerminalBrightGreen, fontWeight = FontWeight.Bold)) {
+                    append(token)
+                }
+                isFirst = false
+            }
+            token.startsWith("-") -> {
+                withStyle(SpanStyle(color = TerminalPurple, fontWeight = FontWeight.Medium)) {
+                    append(token)
+                }
+            }
+            token.startsWith("\"") || token.startsWith("'") -> {
+                withStyle(SpanStyle(color = TerminalYellow)) {
+                    append(token)
+                }
+            }
+            else -> {
+                withStyle(SpanStyle(color = TerminalDefaultText)) {
+                    append(token)
+                }
+            }
+        }
     }
 }
 
