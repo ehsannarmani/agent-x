@@ -29,7 +29,7 @@ import com.example.aiagent.core.designsystem.theme.AppTheme
 fun AgentStatusCard(
     agentState: AgentState,
     currentIteration: Int,
-    maxIterations: Int,
+    maxIterations: Int? = null,
     onStopClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -93,8 +93,13 @@ fun AgentStatusCard(
                         color = AppTheme.colors.textPrimary
                     )
                     if (isRunning && currentIteration > 0) {
+                        val iterationLabel = if (maxIterations != null && maxIterations > 0) {
+                            "Iteration $currentIteration of $maxIterations"
+                        } else {
+                            "Iteration $currentIteration"
+                        }
                         Text(
-                            text = "Iteration $currentIteration of $maxIterations",
+                            text = iterationLabel,
                             style = AppTheme.typography.technicalMetadata,
                             color = AppTheme.colors.textTertiary
                         )
@@ -133,14 +138,14 @@ fun AgentStatusCardPreview() {
             AgentStatusCard(
                 agentState = AgentState.EXECUTING_TOOL,
                 currentIteration = 3,
-                maxIterations = 15,
+                maxIterations = null,
                 onStopClick = {}
             )
 
             AgentStatusCard(
                 agentState = AgentState.IDLE,
                 currentIteration = 0,
-                maxIterations = 15,
+                maxIterations = null,
                 onStopClick = {}
             )
         }

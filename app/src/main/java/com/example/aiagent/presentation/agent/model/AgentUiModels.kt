@@ -102,7 +102,7 @@ data class AgentUiState(
     val availableModels: List<String> = emptyList(),
     val agentState: AgentState = AgentState.IDLE,
     val currentIteration: Int = 0,
-    val maxIterations: Int = 15,
+    val maxIterations: Int? = null,
     val timelineItems: List<TimelineItem> = emptyList(),
     val inputPrompt: String = "",
     val isInputEnabled: Boolean = true,

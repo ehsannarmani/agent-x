@@ -175,11 +175,10 @@ class DefaultAgentEngine(
 
         val toolDefinitions = toolRegistry.getToolDefinitionsDto()
         var turnCount = 0
-        val maxTurns = 25
         var taskCompleted = false
 
         try {
-            while (turnCount < maxTurns && !taskCompleted) {
+            while (!taskCompleted) {
                 turnCount++
 
                 // 2. Context Pressure & Auto-Compaction Check
@@ -395,14 +394,6 @@ class DefaultAgentEngine(
                     sessionRepository.updateSessionStatus(sessionId, "COMPLETED", _contextUsage.value?.estimatedTokens)
                 }
             }
-
-            if (!taskCompleted && turnCount >= maxTurns) {
-                _state.value = AgentState.COMPLETED
-                val limitNotice = "Maximum task iterations ($maxTurns) reached. Pausing execution."
-                emitEvent(AgentEvent.AgentCompleted(totalTurns = turnCount, finalResponse = limitNotice))
-                sessionRepository.updateSessionStatus(sessionId, "COMPLETED")
-            }
-
         } catch (c: CancellationException) {
             Timber.i("Agent execution cancelled")
             _state.value = AgentState.INTERRUPTED
