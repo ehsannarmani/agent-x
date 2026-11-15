@@ -2,6 +2,7 @@
 
 import android.content.Context
 import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
@@ -89,12 +90,18 @@ fun TerminalScreen(
     var terminalViewRef by remember { mutableStateOf<TerminalView?>(null) }
     val currentCtrlActive by rememberUpdatedState(state.isCtrlActive)
     val currentAltActive by rememberUpdatedState(state.isAltActive)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val terminalTypeface = remember(context) {
+        runCatching {
+            androidx.core.content.res.ResourcesCompat.getFont(context, io.github.ehsannarmani.agentx.R.font.ubuntu_mono)
+        }.getOrNull() ?: Typeface.MONOSPACE
+    }
 
     fun openKeyboard() {
         terminalViewRef?.let { view ->
             view.requestFocus()
             val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            imm?.showSoftInput(view, 0)
         }
     }
 
@@ -211,7 +218,13 @@ fun TerminalScreen(
                     onSendKey = { key ->
                         onIntent(TerminalIntent.SendSpecialKey(key))
                     },
-                    onOpenKeyboard = { openKeyboard() }
+                    onOpenKeyboard = {
+                        terminalViewRef?.let { view ->
+                            view.requestFocus()
+                            val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                            imm?.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+                        }
+                    }
                 )
             }
         }
@@ -229,21 +242,33 @@ fun TerminalScreen(
                         .fillMaxSize()
                         .padding(horizontal = 4.dp),
                     factory = { ctx ->
+                        val dipInPixels = TypedValue.applyDimension(
+                            TypedValue.COMPLEX_UNIT_DIP,
+                            1f,
+                            ctx.resources.displayMetrics
+                        )
+                        val fontSizePx = Math.round(13.5f * dipInPixels)
                         TerminalView(ctx, null).apply {
-                            setTextSize(13)
-                            setTypeface(Typeface.MONOSPACE)
+                            isFocusable = true
+                            isFocusableInTouchMode = true
+                            setTextSize(fontSizePx)
+                            setTypeface(terminalTypeface)
                             setTerminalViewClient(terminalViewClient)
                             attachSession(session.termuxSession)
+                            session.terminalView = this
                             terminalViewRef = this
                             post { openKeyboard() }
                         }
                     },
                     update = { view ->
                         terminalViewRef = view
+                        session.terminalView = view
                         if (view.mTermSession != session.termuxSession) {
                             view.setTerminalViewClient(terminalViewClient)
                             view.attachSession(session.termuxSession)
                         }
+                        view.setTypeface(terminalTypeface)
+                        view.onScreenUpdated()
                     }
                 )
             } else {

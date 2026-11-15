@@ -2,6 +2,7 @@
 
 import com.termux.terminal.TerminalSession as TermuxTerminalSession
 import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,9 +26,22 @@ class TerminalSession(
     private val _title = MutableStateFlow<String?>(null)
     val title: StateFlow<String?> = _title.asStateFlow()
 
+    @Volatile
+    var terminalView: TerminalView? = null
+        set(value) {
+            field = value
+            value?.post {
+                value.onScreenUpdated()
+            }
+        }
+
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TermuxTerminalSession) {
-            // Handled internally by TerminalView
+            terminalView?.let { view ->
+                view.post {
+                    view.onScreenUpdated()
+                }
+            }
         }
 
         override fun onTitleChanged(changedSession: TermuxTerminalSession) {
@@ -37,13 +51,32 @@ class TerminalSession(
         override fun onSessionFinished(finishedSession: TermuxTerminalSession) {
             _isRunning.value = false
             onSessionFinishedCallback?.invoke(this@TerminalSession)
+            terminalView?.let { view ->
+                view.post {
+                    view.onScreenUpdated()
+                }
+            }
         }
 
         override fun onCopyTextToClipboard(session: TermuxTerminalSession, text: String) {}
         override fun onPasteTextFromClipboard(session: TermuxTerminalSession?) {}
         override fun onBell(session: TermuxTerminalSession) {}
-        override fun onColorsChanged(session: TermuxTerminalSession) {}
-        override fun onTerminalCursorStateChange(state: Boolean) {}
+        override fun onColorsChanged(session: TermuxTerminalSession) {
+            terminalView?.let { view ->
+                view.post {
+                    view.onScreenUpdated()
+                }
+            }
+        }
+
+        override fun onTerminalCursorStateChange(state: Boolean) {
+            terminalView?.let { view ->
+                view.post {
+                    view.setTerminalCursorBlinkerState(state, true)
+                }
+            }
+        }
+
         override fun setTerminalShellPid(session: TermuxTerminalSession, pid: Int) {}
         override fun getTerminalCursorStyle(): Int? = null
 
