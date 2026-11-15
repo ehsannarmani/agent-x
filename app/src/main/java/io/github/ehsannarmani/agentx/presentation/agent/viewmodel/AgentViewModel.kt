@@ -4,9 +4,11 @@ import androidx.lifecycle.viewModelScope
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEngine
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEvent
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
+import io.github.ehsannarmani.agentx.core.utils.TitleUtils
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatCompletionRequestDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
+import io.github.ehsannarmani.agentx.data.agent.remote.LLMStreamEvent
 import io.github.ehsannarmani.agentx.domain.agent.repository.AgentSessionRepository
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
 import io.github.ehsannarmani.agentx.domain.provider.repository.ModelRepository
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -328,29 +331,34 @@ class AgentViewModel(
             return
         }
 
-        val isFirstMessageInSession = currentState.timelineItems.isEmpty() ||
+        val hasNoUserMessages = currentState.timelineItems.none { it is TimelineItem.UserMessage }
+        val isPlaceholderTitle = currentState.sessionTitle.isBlank() ||
                 currentState.sessionTitle == "New Conversation" ||
-                currentState.sessionTitle.isBlank()
+                currentState.sessionTitle == "New Development Session" ||
+                currentState.sessionTitle == "Initial Conversation" ||
+                currentState.sessionTitle.startsWith("Conversation ")
+        val isFirstMessageInSession = hasNoUserMessages || isPlaceholderTitle
+
+        val fallbackTitle = trimmed.take(40)
 
         val currentSessionId = currentState.sessionId ?: UUID.randomUUID().toString().also { newId ->
-            updateState { copy(sessionId = newId, sessionTitle = trimmed.take(40)) }
+            updateState { copy(sessionId = newId, sessionTitle = fallbackTitle) }
             viewModelScope.launch {
                 sessionRepository.createSession(
                     sessionId = newId,
                     workspaceId = currentState.workspaceId,
                     providerId = config.id,
                     modelId = currentState.modelId,
-                    title = trimmed.take(40),
+                    title = fallbackTitle,
                     workingDirectory = currentState.workingDirectory
                 )
             }
         }
 
-        if (currentState.sessionTitle == "New Conversation" || currentState.sessionTitle.isBlank()) {
-            val autoTitle = trimmed.take(40)
-            updateState { copy(sessionTitle = autoTitle) }
+        if (isPlaceholderTitle) {
+            updateState { copy(sessionTitle = fallbackTitle) }
             viewModelScope.launch {
-                sessionRepository.renameSession(currentSessionId, autoTitle)
+                sessionRepository.renameSession(currentSessionId, fallbackTitle)
             }
         }
 
@@ -371,7 +379,7 @@ class AgentViewModel(
                     workspaceId = currentState.workspaceId,
                     providerId = config.id,
                     modelId = currentState.modelId,
-                    title = trimmed.take(40),
+                    title = fallbackTitle,
                     workingDirectory = currentState.workingDirectory
                 )
             } else if (existing.modelId != currentState.modelId && currentState.modelId.isNotBlank()) {
@@ -408,50 +416,69 @@ class AgentViewModel(
         config: ProviderConfig,
         modelId: String
     ) {
-        if (modelId.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                val effectiveModel = if (modelId.isNotBlank()) {
+                    modelId
+                } else if (currentState.modelId.isNotBlank()) {
+                    currentState.modelId
+                } else {
+                    modelRepository.getConfiguredModels(config.id).firstOrNull()?.firstOrNull()?.id.orEmpty()
+                }
+                if (effectiveModel.isBlank()) {
+                    Timber.w("No active model found for title generation")
+                    return@launch
+                }
+
+                Timber.d("Starting smart title generation for session: $sessionId with model: $effectiveModel")
+                val promptText = "Generate a concise 2 to 5 word title summarizing this message. Match the language of the message (Persian for Persian, English for English). Reply ONLY with the raw title text, without quotes, formatting, or prefixes like 'Title:'.\n\nMessage:\n$userPrompt"
+
                 val request = ChatCompletionRequestDto(
-                    model = modelId,
+                    model = effectiveModel,
                     messages = listOf(
                         ChatMessageDto(
-                            role = "system",
-                            content = "You are a concise conversation title generator. Output a short 3 to 5 word title summarizing the user request. Match the language of the user message (e.g. Persian if user wrote in Persian, English if in English). Reply ONLY with the title. Do not include quotes, periods, prefixes like 'Title:', or explanations."
-                        ),
-                        ChatMessageDto(
                             role = "user",
-                            content = userPrompt
+                            content = promptText
                         )
                     ),
-                    temperature = 0.4,
-                    maxTokens = 25,
-                    stream = false
+                    stream = true
                 )
-                val response = llmClient.executeChatCompletion(config, request)
-                val rawTitle = response.choices.firstOrNull()?.message?.content
-                    ?.trim()
-                    ?.removeSurrounding("\"")
-                    ?.removeSurrounding("'")
-                    ?.removeSurrounding("`")
-                    ?.removePrefix("Title:")
-                    ?.removePrefix("title:")
-                    ?.removePrefix("عنوان:")
-                    ?.removePrefix("موضوع:")
-                    ?.trim()
-                    ?.trimEnd('.')
-                    ?.take(50)
 
-                if (!rawTitle.isNullOrBlank()) {
+                val responseBuilder = StringBuilder()
+                llmClient.streamChatCompletion(config, request).collect { event ->
+                    when (event) {
+                        is LLMStreamEvent.TextDelta -> {
+                            responseBuilder.append(event.text)
+                        }
+                        is LLMStreamEvent.Completed -> {
+                            if (responseBuilder.isEmpty() && event.accumulatedContent.isNotBlank()) {
+                                responseBuilder.append(event.accumulatedContent)
+                            }
+                        }
+                        is LLMStreamEvent.Error -> {
+                            Timber.w(event.error, "Stream error during title generation for session $sessionId")
+                        }
+                        else -> {}
+                    }
+                }
+
+                val fullResponse = responseBuilder.toString()
+                Timber.d("Raw LLM title response for session $sessionId: '$fullResponse'")
+
+                val cleanedTitle = TitleUtils.cleanGeneratedTitle(fullResponse)
+                if (!cleanedTitle.isNullOrBlank()) {
                     withContext(Dispatchers.Main) {
                         if (currentState.sessionId == sessionId) {
-                            updateState { copy(sessionTitle = rawTitle) }
+                            updateState { copy(sessionTitle = cleanedTitle) }
                         }
                     }
-                    sessionRepository.renameSession(sessionId, rawTitle)
-                    Timber.d("Generated smart session title: $rawTitle for session: $sessionId")
+                    sessionRepository.renameSession(sessionId, cleanedTitle)
+                    Timber.i("Successfully updated smart title to '$cleanedTitle' for session $sessionId")
+                } else {
+                    Timber.w("Title cleanup rejected or produced empty title from: '$fullResponse'")
                 }
             } catch (e: Exception) {
-                Timber.w(e, "Auto title generation failed, keeping fallback title.")
+                Timber.e(e, "Auto title generation failed for session $sessionId")
             }
         }
     }

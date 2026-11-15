@@ -28,6 +28,7 @@ sealed interface TerminalIntent {
     data class SendSpecialKey(val key: TerminalKey) : TerminalIntent
     data object ToggleCtrl : TerminalIntent
     data object ToggleAlt : TerminalIntent
+    data object Paste : TerminalIntent
     data object ClearTerminal : TerminalIntent
     data object CloseSession : TerminalIntent
     data object RetryInstallation : TerminalIntent

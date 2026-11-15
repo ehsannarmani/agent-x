@@ -141,6 +141,9 @@ class TerminalViewModel(
             is TerminalIntent.ToggleAlt -> {
                 updateState { copy(isAltActive = !isAltActive) }
             }
+            is TerminalIntent.Paste -> {
+                runtimeManager.sessionManager.getActiveSession()?.pasteFromClipboard()
+            }
             is TerminalIntent.ClearTerminal -> {
                 runtimeManager.sessionManager.getActiveSession()?.clear()
             }

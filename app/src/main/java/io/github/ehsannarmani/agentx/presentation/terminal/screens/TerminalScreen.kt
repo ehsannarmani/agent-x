@@ -1,5 +1,6 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.terminal.screens
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -10,6 +11,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,12 +36,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,6 +68,8 @@ import io.github.ehsannarmani.agentx.core.linux.terminal.TerminalKey
 import io.github.ehsannarmani.agentx.presentation.terminal.model.TerminalIntent
 import io.github.ehsannarmani.agentx.presentation.terminal.model.TerminalUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 private val TerminalBgColor = Color(0xFF0B0F14)       // Deep Obsidian Dark Background
@@ -231,7 +240,7 @@ fun TerminalScreen(
             ) {
                 AppDivider(color = AppTheme.colors.border)
 
-                // Interactive Accessory Toolbar (ESC, TAB, CTRL, ALT, Arrows, Space, Enter, Backspace, Ctrl+C, Clear)
+                // Interactive Accessory Toolbar (ESC, TAB, CTRL, ALT, Arrows, Paste, Enter, Ctrl+C, Clear)
                 TerminalAccessoryBar(
                     isCtrlActive = state.isCtrlActive,
                     isAltActive = state.isAltActive,
@@ -239,6 +248,20 @@ fun TerminalScreen(
                     onToggleAlt = { onIntent(TerminalIntent.ToggleAlt) },
                     onSendKey = { key ->
                         onIntent(TerminalIntent.SendSpecialKey(key))
+                    },
+                    onPaste = {
+                        try {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val clip = clipboard?.primaryClip
+                            if (clip != null && clip.itemCount > 0) {
+                                val text = clip.getItemAt(0)?.coerceToText(context)?.toString()
+                                if (!text.isNullOrEmpty()) {
+                                    state.activeSession?.write(text) ?: onIntent(TerminalIntent.SendInput(text))
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            Timber.e(t, "Failed to paste clipboard text to terminal")
+                        }
                     },
                     onOpenKeyboard = {
                         terminalViewRef?.let { view ->
@@ -339,6 +362,7 @@ private fun TerminalAccessoryBar(
     onToggleAlt: () -> Unit,
     onSendKey: (TerminalKey) -> Unit,
     onOpenKeyboard: () -> Unit,
+    onPaste: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -398,19 +422,22 @@ private fun TerminalAccessoryBar(
         // Arrow Left
         TerminalKeyChip(
             label = "←",
+            autoRepeat = true,
             onClick = { onSendKey(TerminalKey.ARROW_LEFT) }
         )
 
         // Arrow Right
         TerminalKeyChip(
             label = "→",
+            autoRepeat = true,
             onClick = { onSendKey(TerminalKey.ARROW_RIGHT) }
         )
 
-        // Space
+        // Paste
         TerminalKeyChip(
-            label = "SPACE",
-            onClick = { onSendKey(TerminalKey.SPACE) }
+            label = "PASTE",
+            isAccent = true,
+            onClick = onPaste
         )
 
         // Enter
@@ -418,13 +445,6 @@ private fun TerminalAccessoryBar(
             label = "ENTER",
             isAccent = true,
             onClick = { onSendKey(TerminalKey.ENTER) }
-        )
-
-        // Backspace
-        TerminalKeyChip(
-            label = "⌫",
-            isAccent = true,
-            onClick = { onSendKey(TerminalKey.BACKSPACE) }
         )
 
         // Interrupt Ctrl+C
@@ -448,27 +468,40 @@ private fun TerminalKeyChip(
     isActive: Boolean = false,
     isAccent: Boolean = false,
     isDestructive: Boolean = false,
+    autoRepeat: Boolean = false,
     onClick: () -> Unit
 ) {
+    var isPressed by remember { mutableStateOf(false) }
+    val effectiveActive = isActive || isPressed
+
     val backgroundColor = when {
-        isActive -> AppTheme.colors.primary
+        effectiveActive -> AppTheme.colors.primary
         isDestructive -> AppTheme.colors.error.copy(alpha = 0.15f)
         isAccent -> AppTheme.colors.primary.copy(alpha = 0.15f)
         else -> AppTheme.colors.surfaceElevated
     }
 
     val contentColor = when {
-        isActive -> Color.White
+        effectiveActive -> Color.White
         isDestructive -> AppTheme.colors.error
         isAccent -> AppTheme.colors.primaryLight
         else -> AppTheme.colors.textPrimary
     }
 
     val borderColor = when {
-        isActive -> AppTheme.colors.primaryLight
+        effectiveActive -> AppTheme.colors.primaryLight
         isDestructive -> AppTheme.colors.error.copy(alpha = 0.4f)
         isAccent -> AppTheme.colors.primary.copy(alpha = 0.35f)
         else -> AppTheme.colors.border
+    }
+
+    val clickModifier = if (autoRepeat) {
+        Modifier.repeatingClickable(
+            onPressedChange = { isPressed = it },
+            onClick = onClick
+        )
+    } else {
+        Modifier.clickable(onClick = onClick)
     }
 
     Box(
@@ -479,7 +512,7 @@ private fun TerminalKeyChip(
                 BorderStroke(AppTheme.dimensions.borderThin, borderColor),
                 AppTheme.shapes.extraSmall
             )
-            .clickable(onClick = onClick)
+            .then(clickModifier)
             .padding(horizontal = 11.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -491,6 +524,45 @@ private fun TerminalKeyChip(
             ),
             color = contentColor
         )
+    }
+}
+
+private fun Modifier.repeatingClickable(
+    initialDelayMillis: Long = 350L,
+    repeatIntervalMillis: Long = 60L,
+    enabled: Boolean = true,
+    onPressedChange: ((Boolean) -> Unit)? = null,
+    onClick: () -> Unit
+): Modifier = composed {
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnPressedChange by rememberUpdatedState(onPressedChange)
+    val coroutineScope = rememberCoroutineScope()
+
+    if (!enabled) return@composed this
+
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            currentOnPressedChange?.invoke(true)
+            currentOnClick()
+
+            val repeatJob = coroutineScope.launch {
+                delay(initialDelayMillis)
+                while (isActive) {
+                    currentOnClick()
+                    delay(repeatIntervalMillis)
+                }
+            }
+
+            try {
+                val up = waitForUpOrCancellation()
+                up?.consume()
+            } finally {
+                repeatJob.cancel()
+                currentOnPressedChange?.invoke(false)
+            }
+        }
     }
 }
 

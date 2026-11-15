@@ -18,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.FileTypeIcon
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
@@ -105,7 +107,7 @@ fun FileActivityCard(
 
                     Icon(
                         imageVector = if (activity.isExpanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
-                        contentDescription = "Toggle expand",
+                        contentDescription = stringResource(R.string.toggle_expand),
                         modifier = Modifier.size(AppTheme.dimensions.iconSm),
                         tint = AppTheme.colors.textTertiary
                     )

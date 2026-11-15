@@ -98,6 +98,7 @@ val appModule = module {
             isLenient = true
             prettyPrint = true
             encodeDefaults = true
+            explicitNulls = false
         }
     }
 

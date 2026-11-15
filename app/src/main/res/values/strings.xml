@@ -221,4 +221,30 @@
     <string name="agent_state_completed">Task Completed</string>
     <string name="agent_state_interrupted">Execution Interrupted</string>
     <string name="agent_state_failed">Execution Failed</string>
+
+    <!-- Context Usage & Working Dir -->
+    <string name="dir_label">Dir:</string>
+    <string name="context_usage_title">Context Usage</string>
+    <string name="context_usage_compacting">Compacting</string>
+    <string name="context_usage_near_limit">Near Limit</string>
+
+    <!-- Roles & Message Badges -->
+    <string name="role_user">YOU</string>
+    <string name="role_assistant">ASSISTANT</string>
+    <string name="agent_status_streaming_badge">Streaming</string>
+    <string name="context_compacted_notice">Context Compacted: %1$s (-%2$d tokens)</string>
+    <string name="clip_user_prompt">User Prompt</string>
+    <string name="clip_assistant_response">Assistant Response</string>
+
+    <!-- Card Details & Actions -->
+    <string name="status_success">Success</string>
+    <string name="status_error">Error</string>
+    <string name="status_running">Running</string>
+    <string name="toggle_expand">Toggle expand</string>
+    <string name="terminal_stdout_label">STANDARD OUTPUT</string>
+    <string name="terminal_stderr_label">STANDARD ERROR</string>
+    <string name="terminal_no_output">(No output produced)</string>
+    <string name="terminal_exit_code">Exit %1$d</string>
+    <string name="tool_arguments_label">ARGUMENTS</string>
+    <string name="tool_result_label">RESULT</string>
 </resources>

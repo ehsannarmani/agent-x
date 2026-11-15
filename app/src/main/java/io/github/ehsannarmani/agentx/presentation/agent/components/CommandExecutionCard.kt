@@ -24,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
@@ -120,13 +122,13 @@ fun CommandExecutionCard(
                 ) {
                     if (activity.exitCode != null) {
                         StatusBadge(
-                            text = "Exit ${activity.exitCode}",
+                            text = stringResource(R.string.terminal_exit_code, activity.exitCode),
                             type = if (activity.exitCode == 0) StatusType.Success else StatusType.Error,
                             leadingDot = false
                         )
                     } else if (activity.state == ToolCardState.RUNNING) {
                         StatusBadge(
-                            text = "Running",
+                            text = stringResource(R.string.status_running),
                             type = StatusType.Accent,
                             leadingDot = true
                         )
@@ -134,7 +136,7 @@ fun CommandExecutionCard(
 
                     Icon(
                         imageVector = if (activity.isExpanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
-                        contentDescription = "Toggle expand",
+                        contentDescription = stringResource(R.string.toggle_expand),
                         modifier = Modifier.size(AppTheme.dimensions.iconSm),
                         tint = AppTheme.colors.textTertiary
                     )
@@ -171,7 +173,7 @@ fun CommandExecutionCard(
                 ) {
                     if (activity.stdout.isNotBlank()) {
                         Text(
-                            text = "STANDARD OUTPUT",
+                            text = stringResource(R.string.terminal_stdout_label),
                             style = AppTheme.typography.technicalMetadata,
                             color = AppTheme.colors.textTertiary
                         )
@@ -183,7 +185,7 @@ fun CommandExecutionCard(
 
                     if (activity.stderr.isNotBlank()) {
                         Text(
-                            text = "STANDARD ERROR",
+                            text = stringResource(R.string.terminal_stderr_label),
                             style = AppTheme.typography.technicalMetadata,
                             color = AppTheme.colors.error
                         )
@@ -195,7 +197,7 @@ fun CommandExecutionCard(
 
                     if (activity.stdout.isBlank() && activity.stderr.isBlank() && activity.state != ToolCardState.RUNNING) {
                         Text(
-                            text = "(No output produced)",
+                            text = stringResource(R.string.terminal_no_output),
                             style = AppTheme.typography.caption,
                             color = AppTheme.colors.textTertiary,
                             modifier = Modifier.padding(vertical = AppTheme.spacing.xs)

@@ -434,16 +434,16 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "YOU",
+                        text = stringResource(R.string.role_user),
                         style = AppTheme.typography.captionBold,
                         color = AppTheme.colors.primary
                     )
                     IconButton(
                         icon = if (isCopied) AppIcons.Check else AppIcons.Copy,
-                        contentDescription = "Copy message",
+                        contentDescription = stringResource(R.string.copy_text),
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("User Prompt", message.content))
+                            clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_user_prompt), message.content))
                             isCopied = true
                         },
                         size = 28.dp,
@@ -499,13 +499,13 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
                         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
                     ) {
                         Text(
-                            text = "ASSISTANT",
+                            text = stringResource(R.string.role_assistant),
                             style = AppTheme.typography.captionBold,
                             color = AppTheme.colors.primary
                         )
                         if (message.isStreaming) {
                             StatusBadge(
-                                text = "Streaming",
+                                text = stringResource(R.string.agent_status_streaming_badge),
                                 type = StatusType.Info,
                                 leadingDot = true
                             )
@@ -514,10 +514,10 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
 
                     IconButton(
                         icon = if (isCopied) AppIcons.Check else AppIcons.Copy,
-                        contentDescription = "Copy full response",
+                        contentDescription = stringResource(R.string.copy_text),
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Assistant Response", message.content))
+                            clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_assistant_response), message.content))
                             isCopied = true
                         },
                         size = 28.dp,
@@ -544,7 +544,7 @@ private fun CompactionNoticeItem(notice: TimelineItem.CompactionNotice) {
         horizontalArrangement = Arrangement.Center
     ) {
         StatusBadge(
-            text = "Context Compacted: ${notice.reason} (-${notice.tokensAfter} tokens)",
+            text = stringResource(R.string.context_compacted_notice, notice.reason, notice.tokensAfter),
             type = StatusType.Neutral,
             leadingDot = false
         )

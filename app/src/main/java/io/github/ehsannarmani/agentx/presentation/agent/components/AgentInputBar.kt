@@ -219,7 +219,7 @@ fun AgentInputBar(
                 modifier = Modifier.weight(1f, fill = false)
             ) {
                 Text(
-                    text = "Dir:",
+                    text = stringResource(R.string.dir_label),
                     style = AppTheme.typography.caption,
                     color = AppTheme.colors.textTertiary
                 )

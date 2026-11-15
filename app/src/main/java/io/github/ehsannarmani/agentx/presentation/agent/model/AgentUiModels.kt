@@ -91,7 +91,7 @@ sealed interface TimelineItem {
 
 data class AgentUiState(
     val sessionId: String? = null,
-    val sessionTitle: String = "New Development Session",
+    val sessionTitle: String = "New Conversation",
     val workspaceId: String = "default",
     val workspaceName: String = "Active Project",
     val workingDirectory: String = "/workspace",

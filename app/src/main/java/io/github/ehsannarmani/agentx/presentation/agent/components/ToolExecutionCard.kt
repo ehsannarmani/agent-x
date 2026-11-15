@@ -18,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
@@ -103,14 +105,14 @@ fun ToolExecutionCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StatusBadge(
-                        text = if (activity.isSuccess) "Success" else "Error",
+                        text = if (activity.isSuccess) stringResource(R.string.status_success) else stringResource(R.string.status_error),
                         type = if (activity.isSuccess) StatusType.Success else StatusType.Error,
                         leadingDot = false
                     )
 
                     Icon(
                         imageVector = if (activity.isExpanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
-                        contentDescription = "Toggle expand",
+                        contentDescription = stringResource(R.string.toggle_expand),
                         modifier = Modifier.size(AppTheme.dimensions.iconSm),
                         tint = AppTheme.colors.textTertiary
                     )
@@ -125,7 +127,7 @@ fun ToolExecutionCard(
                     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
                 ) {
                     Text(
-                        text = "ARGUMENTS",
+                        text = stringResource(R.string.tool_arguments_label),
                         style = AppTheme.typography.technicalMetadata,
                         color = AppTheme.colors.textTertiary
                     )
@@ -137,7 +139,7 @@ fun ToolExecutionCard(
                     if (activity.resultText != null) {
                         Spacer(modifier = Modifier.size(4.dp))
                         Text(
-                            text = "RESULT",
+                            text = stringResource(R.string.tool_result_label),
                             style = AppTheme.typography.technicalMetadata,
                             color = AppTheme.colors.textTertiary
                         )

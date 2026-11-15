@@ -1,5 +1,8 @@
 ﻿package io.github.ehsannarmani.agentx.core.linux.terminal
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import com.termux.terminal.TerminalSession as TermuxTerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
@@ -58,8 +61,43 @@ class TerminalSession(
             }
         }
 
-        override fun onCopyTextToClipboard(session: TermuxTerminalSession, text: String) {}
-        override fun onPasteTextFromClipboard(session: TermuxTerminalSession?) {}
+        override fun onCopyTextToClipboard(session: TermuxTerminalSession, text: String) {
+            terminalView?.let { view ->
+                view.post {
+                    try {
+                        val clipboard = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        if (clipboard != null && text.isNotEmpty()) {
+                            val clip = ClipData.newPlainText("Terminal", text)
+                            clipboard.setPrimaryClip(clip)
+                            Timber.d("Copied terminal text to clipboard (${text.length} chars)")
+                        }
+                    } catch (t: Throwable) {
+                        Timber.e(t, "Failed to copy text to clipboard")
+                    }
+                }
+            }
+        }
+
+        override fun onPasteTextFromClipboard(session: TermuxTerminalSession?) {
+            val termSession = session ?: termuxSession
+            terminalView?.let { view ->
+                view.post {
+                    try {
+                        val clipboard = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        val clip = clipboard?.primaryClip
+                        if (clip != null && clip.itemCount > 0) {
+                            val text = clip.getItemAt(0)?.coerceToText(view.context)?.toString()
+                            if (!text.isNullOrEmpty()) {
+                                termSession.write(text)
+                                Timber.d("Pasted text into terminal (${text.length} chars)")
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        Timber.e(t, "Failed to paste text into terminal")
+                    }
+                }
+            }
+        }
         override fun onBell(session: TermuxTerminalSession) {}
         override fun onColorsChanged(session: TermuxTerminalSession) {
             terminalView?.let { view ->
@@ -100,6 +138,14 @@ class TerminalSession(
 
     fun write(data: ByteArray) {
         termuxSession.write(data, 0, data.size)
+    }
+
+    fun write(text: String) {
+        termuxSession.write(text)
+    }
+
+    fun pasteFromClipboard() {
+        sessionClient.onPasteTextFromClipboard(termuxSession)
     }
 
     fun writeCommand(command: String) {

@@ -1,5 +1,6 @@
 package com.termux.view.textselection;
 
+import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Rect;
@@ -135,12 +136,38 @@ public class TextSelectionCursorController implements CursorController {
                 switch (item.getItemId()) {
                     case ACTION_COPY:
                         String selectedText = getSelectedText();
-                        terminalView.mTermSession.onCopyTextToClipboard(selectedText);
+                        if (selectedText != null && !selectedText.isEmpty()) {
+                            try {
+                                ClipboardManager clipboard = (ClipboardManager) terminalView.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                                if (clipboard != null) {
+                                    ClipData clip = ClipData.newPlainText("Terminal", selectedText);
+                                    clipboard.setPrimaryClip(clip);
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                        if (terminalView.mTermSession != null) {
+                            terminalView.mTermSession.onCopyTextToClipboard(selectedText);
+                        }
                         terminalView.stopTextSelectionMode();
                         break;
                     case ACTION_PASTE:
                         terminalView.stopTextSelectionMode();
-                        terminalView.mTermSession.onPasteTextFromClipboard();
+                        try {
+                            ClipboardManager clipboard = (ClipboardManager) terminalView.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (clipboard != null && clipboard.hasPrimaryClip()) {
+                                ClipData clip = clipboard.getPrimaryClip();
+                                if (clip != null && clip.getItemCount() > 0) {
+                                    CharSequence text = clip.getItemAt(0).coerceToText(terminalView.getContext());
+                                    if (text != null && text.length() > 0 && terminalView.mTermSession != null) {
+                                        terminalView.mTermSession.write(text.toString());
+                                        break;
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                        if (terminalView.mTermSession != null) {
+                            terminalView.mTermSession.onPasteTextFromClipboard();
+                        }
                         break;
                     case ACTION_MORE:
                         // We first store the selected text in case TerminalViewClient needs the

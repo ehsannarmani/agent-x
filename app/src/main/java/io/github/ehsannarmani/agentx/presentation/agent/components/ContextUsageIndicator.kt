@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.agent.context.ContextUsageSnapshot
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.StatusIndicator
@@ -70,7 +72,7 @@ fun ContextUsageIndicator(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Context Usage",
+                        text = stringResource(R.string.context_usage_title),
                         style = AppTheme.typography.captionBold,
                         color = AppTheme.colors.textSecondary
                     )
@@ -88,13 +90,13 @@ fun ContextUsageIndicator(
                 ) {
                     if (isCompacting) {
                         StatusBadge(
-                            text = "Compacting",
+                            text = stringResource(R.string.context_usage_compacting),
                             type = StatusType.Warning,
                             leadingDot = true
                         )
                     } else if (contextUsage.requiresCompaction) {
                         StatusBadge(
-                            text = "Near Limit",
+                            text = stringResource(R.string.context_usage_near_limit),
                             type = StatusType.Error,
                             leadingDot = true
                         )
