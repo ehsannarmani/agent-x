@@ -308,7 +308,8 @@ val appModule = module {
             workspaceRepository = get(),
             providerRepository = get(),
             modelRepository = get(),
-            json = get()
+            json = get(),
+            llmClient = get()
         )
     }
 

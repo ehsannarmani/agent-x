@@ -4,7 +4,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEngine
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEvent
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
+import io.github.ehsannarmani.agentx.data.agent.remote.ChatCompletionRequestDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
+import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
 import io.github.ehsannarmani.agentx.domain.agent.repository.AgentSessionRepository
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
 import io.github.ehsannarmani.agentx.domain.provider.repository.ModelRepository
@@ -18,9 +20,12 @@ import io.github.ehsannarmani.agentx.presentation.agent.model.FileOperationType
 import io.github.ehsannarmani.agentx.presentation.agent.model.TimelineItem
 import io.github.ehsannarmani.agentx.presentation.agent.model.ToolCardState
 import io.github.ehsannarmani.agentx.presentation.common.BaseViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,7 +38,8 @@ class AgentViewModel(
     private val workspaceRepository: WorkspaceRepository,
     private val providerRepository: ProviderRepository,
     private val modelRepository: ModelRepository,
-    private val json: Json
+    private val json: Json,
+    private val llmClient: LLMClient
 ) : BaseViewModel<AgentUiState, AgentIntent, AgentEffect>(AgentUiState()) {
 
     private var activeConfig: ProviderConfig? = null
@@ -41,6 +47,8 @@ class AgentViewModel(
     private var eventsJob: Job? = null
     private var streamingTextJob: Job? = null
     private var sessionsJob: Job? = null
+    private var rawWorkspaceConversations: List<io.github.ehsannarmani.agentx.data.agent.local.AgentSessionEntity> = emptyList()
+    private var sessionIdsWithMessages: Set<String> = emptySet()
 
     init {
         loadActiveProviderAndModel()
@@ -84,15 +92,42 @@ class AgentViewModel(
     private fun observeWorkspaceConversations(wsId: String, initialSessionId: String?) {
         sessionsJob?.cancel()
         sessionsJob = viewModelScope.launch {
-            sessionRepository.getSessionsForWorkspace(wsId).collectLatest { sessions ->
-                updateState { copy(workspaceConversations = sessions) }
-                if (initialSessionId != null && currentState.sessionId != initialSessionId) {
-                    loadExistingSession(initialSessionId)
-                } else if (currentState.sessionId == null && sessions.isNotEmpty()) {
-                    loadExistingSession(sessions.first().id)
+            if (initialSessionId != null) {
+                sessionRepository.deleteEmptySessionsExcept(wsId, initialSessionId)
+            }
+
+            combine(
+                sessionRepository.getSessionsForWorkspace(wsId),
+                sessionRepository.getSessionIdsWithMessages()
+            ) { sessions, withMessagesList ->
+                sessions to withMessagesList.toSet()
+            }.collectLatest { (sessions, withMessagesSet) ->
+                rawWorkspaceConversations = sessions
+                sessionIdsWithMessages = withMessagesSet
+
+                val targetSessionId = initialSessionId ?: currentState.sessionId
+                if (targetSessionId != null) {
+                    if (currentState.sessionId != targetSessionId) {
+                        loadExistingSession(targetSessionId)
+                    } else {
+                        updateFilteredConversations()
+                    }
+                } else if (sessions.isNotEmpty()) {
+                    val firstToLoad = sessions.firstOrNull { it.id in withMessagesSet } ?: sessions.first()
+                    loadExistingSession(firstToLoad.id)
+                } else {
+                    updateFilteredConversations()
                 }
             }
         }
+    }
+
+    private fun updateFilteredConversations() {
+        val currentId = currentState.sessionId
+        val filtered = rawWorkspaceConversations.filter { conv ->
+            conv.id == currentId || conv.id in sessionIdsWithMessages
+        }
+        updateState { copy(workspaceConversations = filtered) }
     }
 
     private fun loadActiveProviderAndModel() {
@@ -106,9 +141,18 @@ class AgentViewModel(
                     modelRepository.getConfiguredModels(config.id).collectLatest { models ->
                         val modelIds = models.map { it.id }
                         updateState {
-                            val currentModel = if (modelId in modelIds) modelId else modelIds.firstOrNull() ?: modelId
+                            val currentModel = if (modelId.isNotBlank()) {
+                                modelId
+                            } else {
+                                modelIds.firstOrNull().orEmpty()
+                            }
+                            val updatedAvailable = if (currentModel.isNotBlank() && currentModel !in modelIds) {
+                                listOf(currentModel) + modelIds
+                            } else {
+                                modelIds
+                            }
                             copy(
-                                availableModels = modelIds,
+                                availableModels = updatedAvailable,
                                 modelId = currentModel
                             )
                         }
@@ -172,6 +216,9 @@ class AgentViewModel(
         when (intent) {
             is AgentIntent.InitWorkspace -> {
                 loadActiveWorkspace(intent.workspaceId, intent.sessionId)
+                if (intent.sessionId != null) {
+                    loadExistingSession(intent.sessionId)
+                }
             }
 
             is AgentIntent.InputChanged -> {
@@ -201,6 +248,10 @@ class AgentViewModel(
             }
 
             is AgentIntent.CreateNewSession -> {
+                if (currentState.timelineItems.isEmpty()) {
+                    Timber.d("Current session has no messages (initial state). Skipping new session creation.")
+                    return
+                }
                 createNewSession()
             }
 
@@ -244,9 +295,22 @@ class AgentViewModel(
                 if (newModel.isNotBlank()) {
                     updateState { copy(modelId = newModel) }
                     val currentSessionId = currentState.sessionId
+                    val config = activeConfig
                     if (currentSessionId != null) {
                         viewModelScope.launch {
-                            sessionRepository.updateSessionModel(currentSessionId, newModel)
+                            val existing = sessionRepository.getSessionById(currentSessionId)
+                            if (existing != null) {
+                                sessionRepository.updateSessionModel(currentSessionId, newModel)
+                            } else if (config != null) {
+                                sessionRepository.createSession(
+                                    sessionId = currentSessionId,
+                                    workspaceId = currentState.workspaceId,
+                                    providerId = config.id,
+                                    modelId = newModel,
+                                    title = currentState.sessionTitle.ifBlank { "New Conversation" },
+                                    workingDirectory = currentState.workingDirectory
+                                )
+                            }
                         }
                     }
                 }
@@ -264,16 +328,54 @@ class AgentViewModel(
             return
         }
 
+        val isFirstMessageInSession = currentState.timelineItems.isEmpty() ||
+                currentState.sessionTitle == "New Conversation" ||
+                currentState.sessionTitle.isBlank()
+
         val currentSessionId = currentState.sessionId ?: UUID.randomUUID().toString().also { newId ->
-            updateState { copy(sessionId = newId, sessionTitle = trimmed.take(30)) }
+            updateState { copy(sessionId = newId, sessionTitle = trimmed.take(40)) }
             viewModelScope.launch {
                 sessionRepository.createSession(
+                    sessionId = newId,
                     workspaceId = currentState.workspaceId,
                     providerId = config.id,
                     modelId = currentState.modelId,
                     title = trimmed.take(40),
                     workingDirectory = currentState.workingDirectory
                 )
+            }
+        }
+
+        if (currentState.sessionTitle == "New Conversation" || currentState.sessionTitle.isBlank()) {
+            val autoTitle = trimmed.take(40)
+            updateState { copy(sessionTitle = autoTitle) }
+            viewModelScope.launch {
+                sessionRepository.renameSession(currentSessionId, autoTitle)
+            }
+        }
+
+        if (isFirstMessageInSession) {
+            generateSessionTitleAsync(
+                sessionId = currentSessionId,
+                userPrompt = trimmed,
+                config = config,
+                modelId = currentState.modelId
+            )
+        }
+
+        viewModelScope.launch {
+            val existing = sessionRepository.getSessionById(currentSessionId)
+            if (existing == null) {
+                sessionRepository.createSession(
+                    sessionId = currentSessionId,
+                    workspaceId = currentState.workspaceId,
+                    providerId = config.id,
+                    modelId = currentState.modelId,
+                    title = trimmed.take(40),
+                    workingDirectory = currentState.workingDirectory
+                )
+            } else if (existing.modelId != currentState.modelId && currentState.modelId.isNotBlank()) {
+                sessionRepository.updateSessionModel(currentSessionId, currentState.modelId)
             }
         }
 
@@ -298,6 +400,60 @@ class AgentViewModel(
             modelId = currentState.modelId,
             workspace = activeWorkspace
         )
+    }
+
+    private fun generateSessionTitleAsync(
+        sessionId: String,
+        userPrompt: String,
+        config: ProviderConfig,
+        modelId: String
+    ) {
+        if (modelId.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val request = ChatCompletionRequestDto(
+                    model = modelId,
+                    messages = listOf(
+                        ChatMessageDto(
+                            role = "system",
+                            content = "You are a concise conversation title generator. Output a short 3 to 5 word title summarizing the user request. Match the language of the user message (e.g. Persian if user wrote in Persian, English if in English). Reply ONLY with the title. Do not include quotes, periods, prefixes like 'Title:', or explanations."
+                        ),
+                        ChatMessageDto(
+                            role = "user",
+                            content = userPrompt
+                        )
+                    ),
+                    temperature = 0.4,
+                    maxTokens = 25,
+                    stream = false
+                )
+                val response = llmClient.executeChatCompletion(config, request)
+                val rawTitle = response.choices.firstOrNull()?.message?.content
+                    ?.trim()
+                    ?.removeSurrounding("\"")
+                    ?.removeSurrounding("'")
+                    ?.removeSurrounding("`")
+                    ?.removePrefix("Title:")
+                    ?.removePrefix("title:")
+                    ?.removePrefix("عنوان:")
+                    ?.removePrefix("موضوع:")
+                    ?.trim()
+                    ?.trimEnd('.')
+                    ?.take(50)
+
+                if (!rawTitle.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        if (currentState.sessionId == sessionId) {
+                            updateState { copy(sessionTitle = rawTitle) }
+                        }
+                    }
+                    sessionRepository.renameSession(sessionId, rawTitle)
+                    Timber.d("Generated smart session title: $rawTitle for session: $sessionId")
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "Auto title generation failed, keeping fallback title.")
+            }
+        }
     }
 
     private fun handleAgentEngineEvent(event: AgentEvent) {
@@ -591,10 +747,13 @@ class AgentViewModel(
                 error = null
             )
         }
+        updateFilteredConversations()
         val config = activeConfig
         if (config != null) {
             viewModelScope.launch {
+                sessionRepository.deleteEmptySessionsExcept(currentState.workspaceId, newSessionId)
                 sessionRepository.createSession(
+                    sessionId = newSessionId,
                     workspaceId = currentState.workspaceId,
                     providerId = config.id,
                     modelId = currentState.modelId,
@@ -764,13 +923,29 @@ class AgentViewModel(
                 session.currentWorkingDirectory
             }
 
+            val sessionModel = session.modelId.trim()
+            val targetModel = if (sessionModel.isNotBlank()) sessionModel else currentState.modelId
+            val updatedAvailableModels = if (targetModel.isNotBlank() && targetModel !in currentState.availableModels) {
+                listOf(targetModel) + currentState.availableModels
+            } else {
+                currentState.availableModels
+            }
+
             updateState {
                 copy(
                     sessionId = sessionId,
                     sessionTitle = session.title,
                     workingDirectory = targetWorkDir,
+                    modelId = targetModel,
+                    availableModels = updatedAvailableModels,
                     timelineItems = items
                 )
+            }
+            updateFilteredConversations()
+            sessionRepository.deleteEmptySessionsExcept(currentState.workspaceId, sessionId)
+
+            if (sessionModel.isBlank() && currentState.modelId.isNotBlank()) {
+                sessionRepository.updateSessionModel(sessionId, currentState.modelId)
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenu
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenuItem
+import io.github.ehsannarmani.agentx.core.utils.PathUtils
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -48,13 +49,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.agent.context.ContextUsageSnapshot
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
+import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
+import io.github.ehsannarmani.agentx.core.designsystem.components.developer.StatusIndicator
 import io.github.ehsannarmani.agentx.core.designsystem.components.markdown.MarkdownContent
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppToolbar
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusBadge
@@ -148,8 +152,28 @@ fun AgentScreen(
         containerColor = AppTheme.colors.background,
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
+            val agentIndicatorState = when (state.agentState) {
+                AgentState.IDLE -> IndicatorState.Ready
+                AgentState.PREPARING_REQUEST,
+                AgentState.WAITING_FOR_MODEL,
+                AgentState.STREAMING_RESPONSE,
+                AgentState.TOOL_CALL_PENDING,
+                AgentState.WAITING_FOR_APPROVAL,
+                AgentState.EXECUTING_TOOL,
+                AgentState.PROCESSING_TOOL_RESULT,
+                AgentState.COMPACTING_CONTEXT -> IndicatorState.Running
+                AgentState.COMPLETED -> IndicatorState.Ready
+                AgentState.INTERRUPTED -> IndicatorState.Idle
+                AgentState.FAILED -> IndicatorState.Failed
+            }
+
             AppToolbar(
                 title = state.sessionTitle,
+                subtitle = state.workspaceName,
+                titleLeadingContent = {
+                    Spacer(Modifier.width(2.dp))
+                    StatusIndicator(state = agentIndicatorState, size = 8.dp)
+                },
                 navigationIcon = AppIcons.ArrowLeft,
                 onNavigationClick = onNavigateBack,
                 navigationIconContentDescription = stringResource(R.string.back),
@@ -163,7 +187,8 @@ fun AgentScreen(
                         IconButton(
                             icon = AppIcons.Plus,
                             contentDescription = stringResource(R.string.new_conversation),
-                            onClick = { onIntent(AgentIntent.CreateNewSession) }
+                            onClick = { onIntent(AgentIntent.CreateNewSession) },
+                            enabled = state.timelineItems.isNotEmpty() && !state.isRunning
                         )
                         if (state.workspaceConversations.size > 1) {
                             Box {
@@ -178,21 +203,34 @@ fun AgentScreen(
                                 ) {
                                     state.workspaceConversations.forEach { conv ->
                                         val isSelected = conv.id == state.sessionId
+                                        val itemIndicatorState = if (isSelected) {
+                                            agentIndicatorState
+                                        } else {
+                                            when (conv.status.uppercase()) {
+                                                "RUNNING" -> IndicatorState.Running
+                                                "FAILED" -> IndicatorState.Failed
+                                                "COMPLETED" -> IndicatorState.Ready
+                                                "INTERRUPTED" -> IndicatorState.Idle
+                                                else -> IndicatorState.Idle
+                                            }
+                                        }
                                         AppDropdownMenuItem(
                                             isSelected = isSelected,
                                             text = {
-                                                Column {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
                                                     Text(
                                                         text = conv.title,
                                                         style = AppTheme.typography.bodySmall,
                                                         color = if (isSelected) AppTheme.colors.primary else AppTheme.colors.textPrimary,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
                                                     )
-                                                    Text(
-                                                        text = conv.status,
-                                                        style = AppTheme.typography.caption,
-                                                        color = AppTheme.colors.textTertiary
-                                                    )
+                                                    StatusIndicator(state = itemIndicatorState, size = 6.dp)
                                                 }
                                             },
                                             onClick = {
@@ -218,6 +256,12 @@ fun AgentScreen(
                 enabled = state.isInputEnabled,
                 currentModel = state.modelId,
                 availableModels = state.availableModels,
+                workingDirectory = PathUtils.formatUserDisplayDirectory(
+                    hostWorkspacePath = state.hostWorkspacePath,
+                    workingDirectory = state.workingDirectory
+                ),
+                contextUsage = state.contextUsage,
+                isCompacting = state.agentState == AgentState.COMPACTING_CONTEXT,
                 onSelectModel = { onIntent(AgentIntent.SelectModel(it)) }
             )
         }
@@ -226,67 +270,9 @@ fun AgentScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .padding(vertical = 10.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Pinned Context & Status Indicator Area
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ContextUsageIndicator(
-                        contextUsage = state.contextUsage,
-                        isCompacting = state.agentState == AgentState.COMPACTING_CONTEXT
-                    )
-
-                    AgentStatusCard(
-                        agentState = state.agentState,
-                        currentIteration = state.currentIteration,
-                        maxIterations = state.maxIterations,
-                        onStopClick = { onIntent(AgentIntent.StopExecution) }
-                    )
-
-                    // Workspace & Working Directory Status Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = AppTheme.spacing.xs, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Folder,
-                                contentDescription = "Workspace",
-                                tint = AppTheme.colors.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = state.workspaceName,
-                                style = AppTheme.typography.caption,
-                                color = AppTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
-                        ) {
-                            Text(
-                                text = "Dir:",
-                                style = AppTheme.typography.caption,
-                                color = AppTheme.colors.textTertiary
-                            )
-                            InlineCode(code = state.workingDirectory)
-                        }
-                    }
-                }
-
                 // Security Approval Card (Pinned if active)
                 if (state.activeApproval != null) {
                     Box(modifier = Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.sm)) {
@@ -436,7 +422,12 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
             color = AppTheme.colors.surfaceElevated,
             border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.35f))
         ) {
-            Column(modifier = Modifier.padding(AppTheme.spacing.md)) {
+            Column(modifier = Modifier.padding(
+                horizontal = AppTheme.spacing.md,
+            ).padding(
+                top = AppTheme.spacing.xs,
+                bottom = AppTheme.spacing.sm+2.dp
+            )) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -492,7 +483,12 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
             color = AppTheme.colors.surfaceVariant.copy(alpha = 0.5f),
             border = androidx.compose.foundation.BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.codeBorder)
         ) {
-            Column(modifier = Modifier.padding(AppTheme.spacing.md)) {
+            Column(modifier = Modifier
+                .padding(
+                    top = AppTheme.spacing.xs,
+                    bottom = AppTheme.spacing.sm+2.dp
+                )
+                .padding(horizontal = AppTheme.spacing.md)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

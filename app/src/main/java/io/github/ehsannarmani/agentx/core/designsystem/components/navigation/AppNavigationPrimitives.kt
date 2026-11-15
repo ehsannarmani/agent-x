@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MenuItemColors
 import androidx.compose.material3.ModalBottomSheet
@@ -35,12 +36,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,8 @@ import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
 fun AppToolbar(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    titleLeadingContent: @Composable (RowScope.() -> Unit)? = null,
     navigationIcon: ImageVector? = null,
     navigationIconContentDescription: String? = null,
     onNavigationClick: (() -> Unit)? = null,
@@ -88,12 +93,34 @@ fun AppToolbar(
                 Spacer(modifier = Modifier.width(AppTheme.spacing.lg    ))
             }
 
-            Text(
-                text = title,
-                style = AppTheme.typography.titleLarge,
-                color = AppTheme.colors.textPrimary,
-                modifier = Modifier.weight(1f)
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                ) {
+                    Text(
+                        text = title,
+                        style = if (subtitle != null) AppTheme.typography.titleMedium else AppTheme.typography.titleLarge,
+                        color = AppTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    titleLeadingContent?.invoke(this@Row)
+                }
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = subtitle,
+                        style = AppTheme.typography.caption,
+                        color = AppTheme.colors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
             if (actions != null) {
                 Row(
@@ -343,7 +370,7 @@ fun AppDropdownMenuItem(
     trailingIcon: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
     isSelected: Boolean = false,
-    contentPadding: PaddingValues = PaddingValues(horizontal = AppTheme.spacing.md, vertical = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = AppTheme.spacing.md, vertical = 5.dp),
     interactionSource: MutableInteractionSource? = null
 ) {
     val itemColors = MenuDefaults.itemColors(
@@ -357,26 +384,28 @@ fun AppDropdownMenuItem(
 
     val itemModifier = if (isSelected) {
         modifier
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = 1.dp)
             .clip(AppTheme.shapes.small)
             .background(AppTheme.colors.primary.copy(alpha = 0.12f))
     } else {
         modifier
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = 1.dp)
             .clip(AppTheme.shapes.small)
     }
 
-    DropdownMenuItem(
-        text = text,
-        onClick = onClick,
-        modifier = itemModifier,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        enabled = enabled,
-        colors = itemColors,
-        contentPadding = contentPadding,
-        interactionSource = interactionSource
-    )
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        DropdownMenuItem(
+            text = text,
+            onClick = onClick,
+            modifier = itemModifier,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+            enabled = enabled,
+            colors = itemColors,
+            contentPadding = contentPadding,
+            interactionSource = interactionSource
+        )
+    }
 }
 
 @ThemePreviews

@@ -19,6 +19,7 @@ interface AgentSessionRepository {
     fun getSessionsForWorkspace(workspaceId: String): Flow<List<AgentSessionEntity>>
     suspend fun getSessionById(sessionId: String): AgentSessionEntity?
     suspend fun createSession(
+        sessionId: String = UUID.randomUUID().toString(),
         workspaceId: String = "default",
         providerId: String,
         modelId: String,
@@ -36,6 +37,8 @@ interface AgentSessionRepository {
     fun getEventsForSession(sessionId: String): Flow<List<AgentEvent>>
     suspend fun recordEvent(sessionId: String, event: AgentEvent)
     suspend fun deleteSession(sessionId: String)
+    fun getSessionIdsWithMessages(): Flow<List<String>>
+    suspend fun deleteEmptySessionsExcept(workspaceId: String, currentSessionId: String)
 }
 
 class AgentSessionRepositoryImpl(
@@ -60,6 +63,7 @@ class AgentSessionRepositoryImpl(
     }
 
     override suspend fun createSession(
+        sessionId: String,
         workspaceId: String,
         providerId: String,
         modelId: String,
@@ -68,7 +72,7 @@ class AgentSessionRepositoryImpl(
     ): AgentSessionEntity {
         val now = System.currentTimeMillis()
         val newSession = AgentSessionEntity(
-            id = UUID.randomUUID().toString(),
+            id = sessionId,
             workspaceId = workspaceId,
             title = title,
             providerId = providerId,
@@ -194,5 +198,13 @@ class AgentSessionRepositoryImpl(
         agentDao.deleteMessagesForSession(sessionId)
         agentDao.deleteEventsForSession(sessionId)
         agentDao.deleteSession(sessionId)
+    }
+
+    override fun getSessionIdsWithMessages(): Flow<List<String>> {
+        return agentDao.getSessionIdsWithMessages()
+    }
+
+    override suspend fun deleteEmptySessionsExcept(workspaceId: String, currentSessionId: String) {
+        agentDao.deleteEmptySessionsExcept(workspaceId, currentSessionId)
     }
 }

@@ -74,6 +74,20 @@ interface AgentDao {
     @Query("DELETE FROM agent_sessions WHERE workspaceId = :workspaceId")
     suspend fun deleteSessionsForWorkspace(workspaceId: String)
 
+    @Query("""
+        DELETE FROM agent_sessions 
+        WHERE workspaceId = :workspaceId 
+          AND (:currentSessionId IS NOT NULL AND :currentSessionId != '' AND id != :currentSessionId)
+          AND id NOT IN (SELECT DISTINCT sessionId FROM agent_messages)
+    """)
+    suspend fun deleteEmptySessionsExcept(workspaceId: String, currentSessionId: String)
+
+    @Query("SELECT DISTINCT sessionId FROM agent_messages")
+    fun getSessionIdsWithMessages(): Flow<List<String>>
+
+    @Query("SELECT DISTINCT sessionId FROM agent_messages")
+    suspend fun getSessionIdsWithMessagesSync(): List<String>
+
     // --- Messages ---
     @Query("SELECT * FROM agent_messages WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
     fun getMessagesForSession(sessionId: String): Flow<List<AgentMessageEntity>>

@@ -42,6 +42,7 @@ import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.Secti
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
+import io.github.ehsannarmani.agentx.core.utils.PathUtils
 import io.github.ehsannarmani.agentx.data.agent.local.AgentSessionEntity
 import io.github.ehsannarmani.agentx.domain.workspace.model.Workspace
 import io.github.ehsannarmani.agentx.presentation.workspace.model.WorkspaceEffect
@@ -155,7 +156,7 @@ fun WorkspaceDetailScreen(
                         }
 
                         Text(
-                            text = workspace?.hostPath ?: "",
+                            text = PathUtils.formatDisplayPath(workspace?.hostPath),
                             style = AppTheme.typography.filePath,
                             color = AppTheme.colors.textSecondary
                         )

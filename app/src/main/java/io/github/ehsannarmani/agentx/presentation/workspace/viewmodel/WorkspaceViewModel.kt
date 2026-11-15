@@ -299,11 +299,17 @@ class WorkspaceViewModel(
                 if (ws != null) {
                     workspaceRepository.setActiveWorkspace(workspaceId)
                 }
-                sessionRepository.getSessionsForWorkspace(workspaceId).collect { sessions ->
+                combine(
+                    sessionRepository.getSessionsForWorkspace(workspaceId),
+                    sessionRepository.getSessionIdsWithMessages()
+                ) { sessions, withMessages ->
+                    val set = withMessages.toSet()
+                    sessions.filter { it.id in set }
+                }.collect { validSessions ->
                     updateState {
                         copy(
                             selectedWorkspaceDetail = ws,
-                            conversations = sessions
+                            conversations = validSessions
                         )
                     }
                 }

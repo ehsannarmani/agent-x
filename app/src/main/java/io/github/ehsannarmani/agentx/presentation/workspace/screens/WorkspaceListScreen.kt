@@ -48,6 +48,7 @@ import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppCa
 import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.SectionHeader
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
+import io.github.ehsannarmani.agentx.core.utils.PathUtils
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
 import io.github.ehsannarmani.agentx.domain.workspace.model.Workspace
 import io.github.ehsannarmani.agentx.presentation.workspace.model.WorkspaceIntent
@@ -461,7 +462,7 @@ fun WorkspaceCard(
             }
 
             Text(
-                text = item.hostPath,
+                text = PathUtils.formatDisplayPath(item.hostPath),
                 style = AppTheme.typography.filePath,
                 color = AppTheme.colors.textSecondary
             )
