@@ -110,6 +110,28 @@ fun TerminalScreen(
             override fun onScale(scale: Float): Float = 1.0f
 
             override fun onSingleTapUp(e: MotionEvent?) {
+                if (e != null) {
+                    val view = terminalViewRef
+                    val termSession = state.activeSession?.termuxSession
+                    if (view != null && termSession != null) {
+                        try {
+                            val colRow = view.getColumnAndRow(e, true)
+                            val word = termSession.emulator?.screen?.getWordAtLocation(colRow[0], colRow[1])
+                            if (!word.isNullOrBlank()) {
+                                val cleanWord = word.trim().trim('\'', '"', '(', ')', '<', '>', '[', ']', '`', ',', ';')
+                                if (cleanWord.startsWith("http://") || cleanWord.startsWith("https://")) {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(cleanWord)).apply {
+                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(intent)
+                                    return
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            Timber.w(t, "Failed to check or open URL on tap")
+                        }
+                    }
+                }
                 openKeyboard()
             }
 

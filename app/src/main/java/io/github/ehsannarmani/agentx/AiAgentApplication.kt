@@ -21,5 +21,7 @@ class AiAgentApplication : Application() {
             androidContext(this@AiAgentApplication)
             modules(appModule)
         }
+
+        io.github.ehsannarmani.agentx.core.linux.browser.LinuxBrowserBridge.start(this)
     }
 }

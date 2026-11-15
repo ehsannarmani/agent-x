@@ -26,6 +26,7 @@ class DefaultLinuxEnvironmentManager : LinuxEnvironmentManager {
         env["LC_ALL"] = "C.UTF-8"
         env["TERM"] = "xterm-256color"
         env["SHELL"] = getDefaultShell(profile)
+        env["BROWSER"] = "/usr/local/bin/xdg-open"
         env["USER"] = "root"
         env["LOGNAME"] = "root"
         env["PROOT_TMP_DIR"] = tempDir.absolutePath

@@ -293,6 +293,61 @@ class DefaultLinuxBootstrapManager(
         File(stagingDir, "sys").mkdirs()
         File(stagingDir, "dev").mkdirs()
         File(stagingDir, "dev/shm").mkdirs()
+
+        // 4. Configure browser opener bridge (xdg-open)
+        val xdgOpenScript = """
+            #!/bin/sh
+            # AgentX Linux to Android URL Opener (xdg-open / BROWSER bridge)
+
+            TARGET="${'$'}1"
+            if [ -z "${'$'}TARGET" ]; then
+                echo "Usage: xdg-open <url>" >&2
+                exit 1
+            fi
+
+            PORT=45454
+            if [ -f /dev/shm/.agentx_browser_port ]; then
+                PORT=${'$'}(cat /dev/shm/.agentx_browser_port 2>/dev/null)
+                [ -z "${'$'}PORT" ] && PORT=45454
+            fi
+
+            # 1. Write to shared memory queue
+            if [ -d /dev/shm ]; then
+                echo "${'$'}TARGET" >> /dev/shm/.agentx_open_url 2>/dev/null
+            fi
+
+            # 2. Send via bash /dev/tcp (if bash is present)
+            if [ -x /bin/bash ]; then
+                /bin/bash -c "echo 'OPEN ${'$'}TARGET' > /dev/tcp/127.0.0.1/${'$'}PORT" 2>/dev/null
+            fi
+
+            # 3. Send via curl (if curl is present)
+            if command -v curl >/dev/null 2>&1; then
+                curl -s --max-time 2 -G --data-urlencode "url=${'$'}TARGET" "http://127.0.0.1:${'$'}PORT/open" >/dev/null 2>&1
+            fi
+
+            echo "[AgentX] Opening in browser: ${'$'}TARGET"
+            exit 0
+        """.trimIndent() + "\n"
+
+        val localBin = File(stagingDir, "usr/local/bin").apply { mkdirs() }
+        val xdgBin = File(localBin, "xdg-open")
+        xdgBin.writeText(xdgOpenScript)
+        try {
+            android.system.Os.chmod(xdgBin.absolutePath, 493)
+        } catch (_: Throwable) {
+            xdgBin.setExecutable(true, false)
+        }
+
+        listOf("x-www-browser", "www-browser", "sensible-browser", "agentx-open").forEach { aliasName ->
+            val aliasFile = File(localBin, aliasName)
+            aliasFile.writeText(xdgOpenScript)
+            try {
+                android.system.Os.chmod(aliasFile.absolutePath, 493)
+            } catch (_: Throwable) {
+                aliasFile.setExecutable(true, false)
+            }
+        }
     }
 
     private fun writeInstallMetadata(profile: RuntimeProfile) {
