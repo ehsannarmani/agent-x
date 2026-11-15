@@ -121,10 +121,10 @@ fun ProviderConfigStep(
         AppTextField(
             value = apiKey,
             onValueChange = onApiKeyChange,
-            label = "API Key",
-            placeholder = "sk-...",
+            label = "API Key (Optional)",
+            placeholder = "sk-... (leave empty if not required)",
             errorMessage = apiKeyError,
-            helperText = "Encrypted in Android Keystore hardware vault. Never logged or exposed.",
+            helperText = "Optional for local servers or proxies that do not require authentication.",
             leadingIcon = AppIcons.Code,
             visualTransformation = if (isApiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {

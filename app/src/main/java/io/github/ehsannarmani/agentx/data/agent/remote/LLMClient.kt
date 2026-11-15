@@ -57,13 +57,16 @@ class OkHttpLLMClient(
         val bodyJson = json.encodeToString(streamingRequest)
         val requestBody = bodyJson.toRequestBody(jsonMediaType)
 
-        val okHttpRequest = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url(targetUrl)
-            .header("Authorization", "Bearer ${config.apiKey.trim()}")
             .header("Accept", "text/event-stream")
             .header("Content-Type", "application/json")
             .post(requestBody)
-            .build()
+
+        if (config.apiKey.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+        }
+        val okHttpRequest = requestBuilder.build()
 
         val textAccumulator = StringBuilder()
         val toolCallAccumulators = mutableMapOf<Int, AccumulatedToolCall>()
@@ -186,12 +189,15 @@ class OkHttpLLMClient(
         val bodyJson = json.encodeToString(nonStreamingRequest)
         val requestBody = bodyJson.toRequestBody(jsonMediaType)
 
-        val okHttpRequest = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url(targetUrl)
-            .header("Authorization", "Bearer ${config.apiKey.trim()}")
             .header("Content-Type", "application/json")
             .post(requestBody)
-            .build()
+
+        if (config.apiKey.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+        }
+        val okHttpRequest = requestBuilder.build()
 
         val response = httpClient.newCall(okHttpRequest).execute()
         response.use { resp ->

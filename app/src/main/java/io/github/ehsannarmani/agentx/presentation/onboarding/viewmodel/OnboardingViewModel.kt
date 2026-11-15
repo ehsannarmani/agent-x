@@ -169,10 +169,7 @@ class OnboardingViewModel(
             "URL must start with http:// or https:// and include a valid host"
         } else null
 
-        val keyErr = if (state.apiKey.isBlank()) {
-            hasError = true
-            "API key is required"
-        } else null
+        val keyErr = null
 
         updateState {
             copy(

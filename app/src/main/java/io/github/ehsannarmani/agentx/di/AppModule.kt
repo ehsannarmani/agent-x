@@ -318,7 +318,9 @@ val appModule = module {
             modelRepository = get(),
             onboardingRepository = get(),
             linuxRuntimeManager = get(),
-            storagePermissionManager = get()
+            storagePermissionManager = get(),
+            validateConnectionUseCase = get(),
+            discoverModelsUseCase = get()
         )
     }
 }

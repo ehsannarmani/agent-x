@@ -42,7 +42,7 @@ data class OnboardingUiState(
     val isSaving: Boolean = false
 ) {
     val isConfigValid: Boolean
-        get() = providerName.isNotBlank() && baseUrl.isNotBlank() && apiKey.isNotBlank() && baseUrlError == null
+        get() = providerName.isNotBlank() && baseUrl.isNotBlank() && baseUrlError == null
 
     val isLinuxReady: Boolean
         get() = linuxRuntimeState is RuntimeState.Ready

@@ -41,9 +41,6 @@ class CustomOpenAiProvider(
         if (!UrlUtils.isValidHttpUrl(config.baseUrl)) {
             return@withContext ConnectionValidationResult.Failure("Invalid base URL format. Please provide a valid HTTP or HTTPS address.")
         }
-        if (config.apiKey.isBlank()) {
-            return@withContext ConnectionValidationResult.Failure("API key cannot be empty.")
-        }
 
         try {
             val models = fetchModelsInternal(config)
@@ -67,12 +64,15 @@ class CustomOpenAiProvider(
     private fun fetchModelsInternal(config: ProviderConfig): List<ModelInfo> {
         val targetUrl = UrlUtils.buildModelsEndpoint(config.baseUrl)
 
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url(targetUrl)
-            .header("Authorization", "Bearer ${config.apiKey.trim()}")
             .header("Accept", "application/json")
             .get()
-            .build()
+
+        if (config.apiKey.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+        }
+        val request = requestBuilder.build()
 
         val response = httpClient.newCall(request).execute()
         response.use { resp ->

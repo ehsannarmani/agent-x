@@ -192,6 +192,7 @@ class MainActivity : ComponentActivity() {
                             composable<AppRoute.Settings> {
                                 val settingsViewModel: SettingsViewModel = koinViewModel()
                                 val providerConfig by settingsViewModel.activeProviderConfig.collectAsStateWithLifecycle()
+                                val activeApiKey by settingsViewModel.activeApiKey.collectAsStateWithLifecycle()
                                 val configuredModels by settingsViewModel.configuredModels.collectAsStateWithLifecycle()
                                 val linuxRuntimeState by settingsViewModel.linuxRuntimeState.collectAsStateWithLifecycle()
                                 val hasStoragePermission by settingsViewModel.hasStoragePermission.collectAsStateWithLifecycle()
@@ -204,15 +205,27 @@ class MainActivity : ComponentActivity() {
 
                                 SettingsScreen(
                                     providerConfig = providerConfig,
+                                    currentApiKey = activeApiKey,
                                     configuredModels = configuredModels,
                                     linuxRuntimeState = linuxRuntimeState,
                                     hasStoragePermission = hasStoragePermission,
-                                    onReconfigureProvider = {
-                                        settingsViewModel.resetOnboarding {
-                                            navController.navigate(AppRoute.Onboarding) {
-                                                popUpTo(0) { inclusive = true }
-                                            }
-                                        }
+                                    onUpdateProviderConnection = { url, key, callback ->
+                                        settingsViewModel.updateProviderConnection(url, key, callback)
+                                    },
+                                    onTestConnection = { url, key ->
+                                        settingsViewModel.testConnection(url, key)
+                                    },
+                                    onDiscoverModels = { url, key ->
+                                        settingsViewModel.discoverModels(url, key)
+                                    },
+                                    onAddCustomModel = { modelId, callback ->
+                                        settingsViewModel.addCustomModel(modelId, callback)
+                                    },
+                                    onRemoveModel = { modelId ->
+                                        settingsViewModel.removeModel(modelId)
+                                    },
+                                    onSaveModels = { models, callback ->
+                                        settingsViewModel.saveConfiguredModels(models, callback)
                                     },
                                     onReinstallRuntime = {
                                         settingsViewModel.reinstallLinuxRuntime()
