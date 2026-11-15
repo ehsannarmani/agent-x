@@ -21,8 +21,8 @@ enum class TerminalKey(val sequence: ByteArray, val label: String) {
 }
 
 data class TerminalConfiguration(
-    val initialRows: Int = 24,
-    val initialColumns: Int = 80,
+    val initialRows: Int = 40,
+    val initialColumns: Int = 200,
     val maxTranscriptLines: Int = 2500,
-    val fontSizeSp: Float = 13f
+    val fontSizeSp: Float = 12.5f
 )

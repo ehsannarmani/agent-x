@@ -27,7 +27,9 @@ static int create_subprocess(JNIEnv* env,
         char** envp,
         int* pProcessId,
         jint rows,
-        jint columns)
+        jint columns,
+        jint cell_width,
+        jint cell_height)
 {
     int ptm = open("/dev/ptmx", O_RDWR | O_CLOEXEC);
     if (ptm < 0) return throw_runtime_exception(env, "Cannot open /dev/ptmx");
@@ -49,8 +51,8 @@ static int create_subprocess(JNIEnv* env,
     struct winsize sz = {
         .ws_row = (unsigned short) rows,
         .ws_col = (unsigned short) columns,
-        .ws_xpixel = 0,
-        .ws_ypixel = 0
+        .ws_xpixel = (unsigned short) (columns * cell_width),
+        .ws_ypixel = (unsigned short) (rows * cell_height)
     };
     ioctl(ptm, TIOCSWINSZ, &sz);
 
@@ -106,8 +108,12 @@ static int create_subprocess(JNIEnv* env,
     }
 }
 
+// --------------------------------------------------------------------------
+// com.termux.terminal.JNI bindings
+// --------------------------------------------------------------------------
+
 JNIEXPORT jint JNICALL
-Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_createSubprocess(
+Java_com_termux_terminal_JNI_createSubprocess(
         JNIEnv* env,
         jclass PTY_UNUSED(clazz),
         jstring cmd,
@@ -116,7 +122,9 @@ Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_createSubpr
         jobjectArray envVars,
         jintArray processIdArray,
         jint rows,
-        jint columns)
+        jint columns,
+        jint cell_width,
+        jint cell_height)
 {
     jsize size = args ? (*env)->GetArrayLength(env, args) : 0;
     char** argv = NULL;
@@ -151,7 +159,7 @@ Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_createSubpr
     int procId = 0;
     char const* cmd_cwd = cwd ? (*env)->GetStringUTFChars(env, cwd, NULL) : NULL;
     char const* cmd_utf8 = (*env)->GetStringUTFChars(env, cmd, NULL);
-    int ptm = create_subprocess(env, cmd_utf8, cmd_cwd, argv, envp, &procId, rows, columns);
+    int ptm = create_subprocess(env, cmd_utf8, cmd_cwd, argv, envp, &procId, rows, columns, cell_width, cell_height);
     if (cmd_cwd) (*env)->ReleaseStringUTFChars(env, cwd, cmd_cwd);
     (*env)->ReleaseStringUTFChars(env, cmd, cmd_utf8);
 
@@ -173,24 +181,40 @@ Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_createSubpr
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_setPtyWindowSize(
+Java_com_termux_terminal_JNI_setPtyWindowSize(
         JNIEnv* PTY_UNUSED(env),
         jclass PTY_UNUSED(clazz),
         jint fd,
         jint rows,
-        jint cols)
+        jint cols,
+        jint cell_width,
+        jint cell_height)
 {
     struct winsize sz = {
         .ws_row = (unsigned short) rows,
         .ws_col = (unsigned short) cols,
-        .ws_xpixel = 0,
-        .ws_ypixel = 0
+        .ws_xpixel = (unsigned short) (cols * cell_width),
+        .ws_ypixel = (unsigned short) (rows * cell_height)
     };
     ioctl(fd, TIOCSWINSZ, &sz);
 }
 
+JNIEXPORT void JNICALL
+Java_com_termux_terminal_JNI_setPtyUTF8Mode(
+        JNIEnv* PTY_UNUSED(env),
+        jclass PTY_UNUSED(clazz),
+        jint fd)
+{
+    struct termios tios;
+    tcgetattr(fd, &tios);
+    if ((tios.c_iflag & IUTF8) == 0) {
+        tios.c_iflag |= IUTF8;
+        tcsetattr(fd, TCSANOW, &tios);
+    }
+}
+
 JNIEXPORT jint JNICALL
-Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_waitFor(
+Java_com_termux_terminal_JNI_waitFor(
         JNIEnv* PTY_UNUSED(env),
         jclass PTY_UNUSED(clazz),
         jint pid)
@@ -207,10 +231,59 @@ Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_waitFor(
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_close(
+Java_com_termux_terminal_JNI_close(
         JNIEnv* PTY_UNUSED(env),
         jclass PTY_UNUSED(clazz),
         jint fileDescriptor)
 {
     close(fileDescriptor);
+}
+
+// --------------------------------------------------------------------------
+// io.github.ehsannarmani.agentx.core.linux.terminal.pty.NativePty backwards compatibility
+// --------------------------------------------------------------------------
+
+JNIEXPORT jint JNICALL
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_createSubprocess(
+        JNIEnv* env,
+        jclass clazz,
+        jstring cmd,
+        jstring cwd,
+        jobjectArray args,
+        jobjectArray envVars,
+        jintArray processIdArray,
+        jint rows,
+        jint columns)
+{
+    return Java_com_termux_terminal_JNI_createSubprocess(
+        env, clazz, cmd, cwd, args, envVars, processIdArray, rows, columns, 0, 0);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_setPtyWindowSize(
+        JNIEnv* env,
+        jclass clazz,
+        jint fd,
+        jint rows,
+        jint cols)
+{
+    Java_com_termux_terminal_JNI_setPtyWindowSize(env, clazz, fd, rows, cols, 0, 0);
+}
+
+JNIEXPORT jint JNICALL
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_waitFor(
+        JNIEnv* env,
+        jclass clazz,
+        jint pid)
+{
+    return Java_com_termux_terminal_JNI_waitFor(env, clazz, pid);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_ehsannarmani_agentx_core_linux_terminal_pty_NativePty_close(
+        JNIEnv* env,
+        jclass clazz,
+        jint fileDescriptor)
+{
+    Java_com_termux_terminal_JNI_close(env, clazz, fileDescriptor);
 }

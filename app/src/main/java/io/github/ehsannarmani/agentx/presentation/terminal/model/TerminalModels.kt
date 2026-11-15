@@ -7,6 +7,7 @@ import io.github.ehsannarmani.agentx.core.linux.terminal.TerminalKey
 data class TerminalUiState(
     val runtimeState: RuntimeState = RuntimeState.Uninitialized,
     val activeProfile: RuntimeProfile? = null,
+    val activeSession: io.github.ehsannarmani.agentx.core.linux.terminal.TerminalSession? = null,
     val transcriptLines: List<String> = emptyList(),
     val isSessionRunning: Boolean = false,
     val commandInput: String = "",

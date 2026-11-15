@@ -57,23 +57,21 @@ class TerminalViewModel(
             runtimeManager.sessionManager.activeSession.collectLatest { session ->
                 sessionObserveJob?.cancel()
                 if (session != null) {
+                    updateState {
+                        copy(
+                            activeSession = session,
+                            isSessionRunning = session.isRunning.value
+                        )
+                    }
                     sessionObserveJob = viewModelScope.launch {
-                        launch {
-                            session.transcriptLines.collectLatest { lines ->
-                                updateState { copy(transcriptLines = lines) }
-                                sendEffect(TerminalEffect.ScrollToBottom)
-                            }
-                        }
-                        launch {
-                            session.isRunning.collectLatest { running ->
-                                updateState { copy(isSessionRunning = running) }
-                            }
+                        session.isRunning.collectLatest { running ->
+                            updateState { copy(isSessionRunning = running) }
                         }
                     }
                 } else {
                     updateState {
                         copy(
-                            transcriptLines = emptyList(),
+                            activeSession = null,
                             isSessionRunning = false
                         )
                     }
@@ -132,7 +130,7 @@ class TerminalViewModel(
             }
             is TerminalIntent.SendRawBytes -> {
                 val session = runtimeManager.sessionManager.getActiveSession() ?: launchSession()
-                session.writeRaw(intent.bytes)
+                session.write(intent.bytes)
             }
             is TerminalIntent.SendSpecialKey -> {
                 handleSpecialKey(intent.key)
@@ -145,7 +143,6 @@ class TerminalViewModel(
             }
             is TerminalIntent.ClearTerminal -> {
                 runtimeManager.sessionManager.getActiveSession()?.clear()
-                updateState { copy(transcriptLines = emptyList()) }
             }
             is TerminalIntent.CloseSession -> {
                 runtimeManager.sessionManager.closeSession()
@@ -164,17 +161,17 @@ class TerminalViewModel(
             val firstChar = text[0].uppercaseChar()
             if (firstChar in 'A'..'Z') {
                 val ctrlByte = (firstChar.code - 'A'.code + 1).toByte()
-                session.writeRaw(byteArrayOf(ctrlByte))
+                session.write(byteArrayOf(ctrlByte))
             } else {
-                session.writeRaw(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+                session.write(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
             }
             updateState { copy(isCtrlActive = false) }
         } else if (currentState.isAltActive && text.isNotEmpty()) {
             val bytes = byteArrayOf(0x1b) + text.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
-            session.writeRaw(bytes)
+            session.write(bytes)
             updateState { copy(isAltActive = false) }
         } else {
-            session.writeRaw(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+            session.write(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
         }
     }
 
@@ -184,7 +181,7 @@ class TerminalViewModel(
             // Apply Ctrl modifier: send character masked with 0x1f
             val firstByte = key.sequence[0]
             val ctrlByte = (firstByte.toInt() and 0x1f).toByte()
-            session.writeRaw(byteArrayOf(ctrlByte))
+            session.write(byteArrayOf(ctrlByte))
             updateState { copy(isCtrlActive = false) }
         } else {
             session.sendSpecialKey(key)

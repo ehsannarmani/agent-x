@@ -22,7 +22,7 @@ interface TerminalSessionManager {
 
 class DefaultTerminalSessionManager(
     private val prootManager: ProotManager,
-    private val ptyBridge: PtyBridge,
+    private val ptyBridge: PtyBridge? = null,
     private val config: TerminalConfiguration = TerminalConfiguration()
 ) : TerminalSessionManager {
 
@@ -58,19 +58,19 @@ class DefaultTerminalSessionManager(
             prootCmd.executable.setExecutable(true, false)
         }
 
-        val process = ptyBridge.spawnProcess(
-            executable = prootCmd.executable,
-            workingDir = prootCmd.workingDirectory,
-            arguments = prootCmd.arguments,
-            environment = prootCmd.environment,
-            rows = config.initialRows,
-            columns = config.initialColumns
-        )
+        val args = (listOf(prootCmd.executable.name) + prootCmd.arguments).toTypedArray()
+        val env = prootCmd.environment.map { "${it.key}=${it.value}" }.toTypedArray()
 
         val session = TerminalSession(
             sessionName = profile.distribution.name,
-            process = process,
-            config = config
+            shellPath = prootCmd.executable.absolutePath,
+            cwd = prootCmd.workingDirectory.absolutePath,
+            args = args,
+            env = env,
+            config = config,
+            onSessionFinishedCallback = {
+                // Keep session visible showing "[Process completed]" until user restarts or exits
+            }
         )
 
         _activeSession.value = session
