@@ -78,7 +78,7 @@ fun ProviderConfigStep(
                     imageVector = AppIcons.Info,
                     contentDescription = null,
                     modifier = Modifier.size(AppTheme.dimensions.iconSm),
-                    tint = AppTheme.colors.accentCyan
+                    tint = AppTheme.colors.primaryLight
                 )
                 Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                 Text(
@@ -150,7 +150,7 @@ fun ProviderConfigStep(
                 Text(
                     text = stringResource(R.string.onboarding_discovery_target),
                     style = AppTheme.typography.overline,
-                    color = AppTheme.colors.accentCyan
+                    color = AppTheme.colors.primary
                 )
                 Text(
                     text = if (baseUrl.isNotBlank()) "${baseUrl.trim().trimEnd('/')}/models" else "https://.../models",

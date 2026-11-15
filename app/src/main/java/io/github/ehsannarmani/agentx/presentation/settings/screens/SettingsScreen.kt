@@ -512,7 +512,7 @@ fun SettingsScreen(
                                 Text(
                                     text = model.id,
                                     style = AppTheme.typography.inlineCode,
-                                    color = AppTheme.colors.accentCyan,
+                                    color = AppTheme.colors.primaryLight,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
@@ -604,7 +604,7 @@ fun SettingsScreen(
                                     Text(
                                         text = dModel.id,
                                         style = AppTheme.typography.bodySmall,
-                                        color = if (isConfigured) AppTheme.colors.accentCyan else AppTheme.colors.textPrimary,
+                                        color = if (isConfigured) AppTheme.colors.primary else AppTheme.colors.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
                                     StatusBadge(

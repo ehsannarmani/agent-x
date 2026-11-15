@@ -26,8 +26,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenu
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -172,19 +172,21 @@ fun AgentScreen(
                                     contentDescription = stringResource(R.string.conversations_section_title),
                                     onClick = { showConversationsMenu = true }
                                 )
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showConversationsMenu,
                                     onDismissRequest = { showConversationsMenu = false }
                                 ) {
                                     state.workspaceConversations.forEach { conv ->
-                                        DropdownMenuItem(
+                                        val isSelected = conv.id == state.sessionId
+                                        AppDropdownMenuItem(
+                                            isSelected = isSelected,
                                             text = {
                                                 Column {
                                                     Text(
                                                         text = conv.title,
                                                         style = AppTheme.typography.bodySmall,
-                                                        color = if (conv.id == state.sessionId) AppTheme.colors.primary else AppTheme.colors.textPrimary,
-                                                        fontWeight = if (conv.id == state.sessionId) FontWeight.Bold else FontWeight.Normal
+                                                        color = if (isSelected) AppTheme.colors.primary else AppTheme.colors.textPrimary,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                                     )
                                                     Text(
                                                         text = conv.status,
@@ -312,18 +314,20 @@ fun AgentScreen(
                             Icon(
                                 imageVector = AppIcons.Command,
                                 contentDescription = null,
-                                modifier = Modifier.size(48.dp),
-                                tint = AppTheme.colors.accentCyan
+                                modifier = Modifier.size(44.dp),
+                                tint = AppTheme.colors.primary
                             )
                             Text(
                                 text = stringResource(R.string.agent_autonomous_title),
                                 style = AppTheme.typography.titleMedium,
-                                color = AppTheme.colors.textPrimary
+                                color = AppTheme.colors.textPrimary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             Text(
                                 text = stringResource(R.string.agent_autonomous_desc),
                                 style = AppTheme.typography.bodyMedium,
                                 color = AppTheme.colors.textSecondary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = AppTheme.spacing.md)
                             )
                         }
@@ -395,8 +399,8 @@ fun AgentScreen(
                             }
                         }
                     },
-                    containerColor = AppTheme.colors.surfaceVariant,
-                    contentColor = AppTheme.colors.accentCyan,
+                    containerColor = AppTheme.colors.surfaceElevated,
+                    contentColor = AppTheme.colors.primary,
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
@@ -429,8 +433,8 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.88f),
             shape = AppTheme.shapes.medium,
-            color = AppTheme.colors.primary.copy(alpha = 0.15f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.4f))
+            color = AppTheme.colors.surfaceElevated,
+            border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.35f))
         ) {
             Column(modifier = Modifier.padding(AppTheme.spacing.md)) {
                 Row(
@@ -501,12 +505,12 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
                         Text(
                             text = "ASSISTANT",
                             style = AppTheme.typography.captionBold,
-                            color = AppTheme.colors.accentCyan
+                            color = AppTheme.colors.primary
                         )
                         if (message.isStreaming) {
                             StatusBadge(
                                 text = "Streaming",
-                                type = StatusType.Accent,
+                                type = StatusType.Info,
                                 leadingDot = true
                             )
                         }

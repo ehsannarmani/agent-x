@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -62,7 +63,8 @@ fun AppTextField(
     trailingIcon: @Composable (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    containerColor: Color? = null
 ) {
     BasicInputContainer(
         label = label,
@@ -81,7 +83,7 @@ fun AppTextField(
             targetValue = when {
                 isError -> AppTheme.colors.error
                 isFocused -> AppTheme.colors.primary
-                else -> AppTheme.colors.borderSubtle
+                else -> AppTheme.colors.border
             },
             animationSpec = tween(durationMillis = 150),
             label = "tf_border"
@@ -89,6 +91,7 @@ fun AppTextField(
 
         val backgroundColor = when {
             !enabled -> AppTheme.colors.surfaceVariant
+            containerColor != null -> if (isFocused) AppTheme.colors.surfaceElevated else containerColor
             isFocused -> AppTheme.colors.surfaceElevated
             else -> AppTheme.colors.surface
         }

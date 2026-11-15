@@ -45,7 +45,7 @@ fun CommandExecutionCard(
     modifier: Modifier = Modifier
 ) {
     val borderColor = when (activity.state) {
-        ToolCardState.RUNNING -> AppTheme.colors.accentCyan.copy(alpha = 0.5f)
+        ToolCardState.RUNNING -> AppTheme.colors.primary.copy(alpha = 0.5f)
         ToolCardState.SUCCESS -> AppTheme.colors.codeBorder
         ToolCardState.FAILED -> AppTheme.colors.error.copy(alpha = 0.5f)
         ToolCardState.APPROVAL_REQUIRED -> AppTheme.colors.warning.copy(alpha = 0.5f)
@@ -101,7 +101,7 @@ fun CommandExecutionCard(
                     Text(
                         text = "run_command",
                         style = AppTheme.typography.captionBold,
-                        color = AppTheme.colors.accentCyan
+                        color = AppTheme.colors.primaryLight
                     )
 
                     if (activity.durationMs != null) {
@@ -151,7 +151,7 @@ fun CommandExecutionCard(
                 Text(
                     text = "$ ",
                     style = AppTheme.typography.code,
-                    color = AppTheme.colors.accentCyan
+                    color = AppTheme.colors.primaryLight
                 )
                 Text(
                     text = activity.command,

@@ -10,14 +10,14 @@ import androidx.compose.ui.tooling.preview.Preview
     name = "Light Theme",
     group = "Themes",
     showBackground = true,
-    backgroundColor = 0xFFF7F8FC,
+    backgroundColor = 0xFFF4F6F8,
     uiMode = Configuration.UI_MODE_NIGHT_NO
 )
 @Preview(
     name = "Dark Theme",
     group = "Themes",
     showBackground = true,
-    backgroundColor = 0xFF0B0D14,
+    backgroundColor = 0xFF101418,
     uiMode = Configuration.UI_MODE_NIGHT_YES
 )
 annotation class ThemePreviews

@@ -57,7 +57,7 @@ fun StatusIndicator(
         IndicatorState.Running -> AppTheme.colors.warning
         IndicatorState.Failed -> AppTheme.colors.error
         IndicatorState.Idle -> AppTheme.colors.textTertiary
-        IndicatorState.Technical -> AppTheme.colors.accentCyan
+        IndicatorState.Technical -> AppTheme.colors.primaryLight
     }
 
     val alpha = if (pulse) {
@@ -115,7 +115,7 @@ fun CodeBlock(
                                 imageVector = AppIcons.FileCode,
                                 contentDescription = null,
                                 modifier = Modifier.size(AppTheme.dimensions.iconXs),
-                                tint = AppTheme.colors.accentCyan
+                                tint = AppTheme.colors.primaryLight
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
@@ -174,7 +174,7 @@ fun InlineCode(
         Text(
             text = code,
             style = AppTheme.typography.inlineCode,
-            color = AppTheme.colors.accentCyan,
+            color = AppTheme.colors.primaryLight,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -188,7 +188,7 @@ fun TerminalLine(
     isError: Boolean = false,
     timestamp: String? = null
 ) {
-    val prefixColor = if (isCommand) AppTheme.colors.accentCyan else AppTheme.colors.textTertiary
+    val prefixColor = if (isCommand) AppTheme.colors.primaryLight else AppTheme.colors.textTertiary
     val textColor = when {
         isError -> AppTheme.colors.error
         isCommand -> AppTheme.colors.textPrimary
@@ -232,10 +232,10 @@ fun FileTypeIcon(
     size: Dp = AppTheme.dimensions.iconSm
 ) {
     val (icon, color) = when (extension.lowercase().removePrefix(".")) {
-        "kt", "kts" -> AppIcons.Code to AppTheme.colors.secondary
+        "kt", "kts" -> AppIcons.Code to AppTheme.colors.primary
         "json" -> AppIcons.FileCode to AppTheme.colors.warning
         "md", "txt" -> AppIcons.FileText to AppTheme.colors.textSecondary
-        "gradle" -> AppIcons.Settings to AppTheme.colors.accentCyan
+        "gradle" -> AppIcons.Settings to AppTheme.colors.primaryLight
         "git", "gitignore" -> AppIcons.GitBranch to AppTheme.colors.error
         else -> AppIcons.File to AppTheme.colors.textTertiary
     }

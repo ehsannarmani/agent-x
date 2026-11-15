@@ -1,11 +1,14 @@
 ﻿package io.github.ehsannarmani.agentx.core.designsystem.components.navigation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,9 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.MenuItemColors
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
@@ -31,10 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppDivider
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
@@ -72,6 +84,8 @@ fun AppToolbar(
                     onClick = onNavigationClick
                 )
                 Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
+            }else{
+                Spacer(modifier = Modifier.width(AppTheme.spacing.lg    ))
             }
 
             Text(
@@ -117,7 +131,7 @@ fun DialogContainer(
             modifier = modifier.fillMaxWidth(),
             shape = AppTheme.shapes.dialog,
             color = AppTheme.colors.surfaceElevated,
-            border = BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.borderSubtle)
+            border = BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.border)
         ) {
             Column(
                 modifier = Modifier.padding(AppTheme.spacing.xl)
@@ -263,20 +277,106 @@ fun BottomSheetContainer(
 @Composable
 fun PopupContainer(
     modifier: Modifier = Modifier,
+    shape: Shape = AppTheme.shapes.medium,
     backgroundColor: Color = AppTheme.colors.surfaceElevated,
+    borderColor: Color = AppTheme.colors.border,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier,
-        shape = AppTheme.shapes.medium,
+        shape = shape,
         color = backgroundColor,
-        border = BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.borderSubtle)
+        border = BorderStroke(AppTheme.dimensions.borderThin, borderColor)
     ) {
         Column(
-            modifier = Modifier.padding(AppTheme.spacing.sm),
+            modifier = Modifier.padding(AppTheme.spacing.md),
             content = content
         )
     }
+}
+
+/**
+ * Dropdown menu styled to seamlessly match the Graphite & Electric Blue design system.
+ * Features customizable corner radius (defaults to 12dp medium), elevated surface background,
+ * and a crisp subtle border.
+ */
+@Composable
+fun AppDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(0.dp, 4.dp),
+    scrollState: ScrollState = rememberScrollState(),
+    properties: PopupProperties = PopupProperties(focusable = true),
+    shape: Shape = AppTheme.shapes.medium,
+    containerColor: Color = AppTheme.colors.surfaceElevated,
+    tonalElevation: Dp = 0.dp,
+    shadowElevation: Dp = 6.dp,
+    border: BorderStroke? = BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.border),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        offset = offset,
+        scrollState = scrollState,
+        properties = properties,
+        shape = shape,
+        containerColor = containerColor,
+        tonalElevation = tonalElevation,
+        shadowElevation = shadowElevation,
+        border = border,
+        content = content
+    )
+}
+
+/**
+ * Single item inside [AppDropdownMenu] with refined hover/selected states and typography.
+ */
+@Composable
+fun AppDropdownMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    enabled: Boolean = true,
+    isSelected: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = AppTheme.spacing.md, vertical = 8.dp),
+    interactionSource: MutableInteractionSource? = null
+) {
+    val itemColors = MenuDefaults.itemColors(
+        textColor = if (isSelected) AppTheme.colors.primary else AppTheme.colors.textPrimary,
+        leadingIconColor = if (isSelected) AppTheme.colors.primary else AppTheme.colors.textSecondary,
+        trailingIconColor = if (isSelected) AppTheme.colors.primary else AppTheme.colors.textSecondary,
+        disabledTextColor = AppTheme.colors.disabled,
+        disabledLeadingIconColor = AppTheme.colors.disabled,
+        disabledTrailingIconColor = AppTheme.colors.disabled
+    )
+
+    val itemModifier = if (isSelected) {
+        modifier
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .clip(AppTheme.shapes.small)
+            .background(AppTheme.colors.primary.copy(alpha = 0.12f))
+    } else {
+        modifier
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .clip(AppTheme.shapes.small)
+    }
+
+    DropdownMenuItem(
+        text = text,
+        onClick = onClick,
+        modifier = itemModifier,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        enabled = enabled,
+        colors = itemColors,
+        contentPadding = contentPadding,
+        interactionSource = interactionSource
+    )
 }
 
 @ThemePreviews
@@ -294,6 +394,24 @@ fun NavigationPrimitivesPreview() {
                 onNavigationClick = {},
                 windowInsets = WindowInsets(0.dp)
             )
+            AppToolbar(
+                title = "Navigation Toolbar",
+                onNavigationClick = {},
+                windowInsets = WindowInsets(0.dp)
+            )
+
+            PopupContainer(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Refined Popup Container",
+                    style = AppTheme.typography.titleSmall,
+                    color = AppTheme.colors.textPrimary
+                )
+                Text(
+                    text = "12dp rounded corners with surfaceElevated (#222D38) and border",
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.textSecondary
+                )
+            }
         }
     }
 }

@@ -85,7 +85,7 @@ fun ToolExecutionCard(
                     Text(
                         text = activity.toolName,
                         style = AppTheme.typography.captionBold,
-                        color = AppTheme.colors.accentCyan
+                        color = AppTheme.colors.primaryLight
                     )
 
                     if (activity.durationMs != null) {

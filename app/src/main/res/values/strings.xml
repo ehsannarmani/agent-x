@@ -195,10 +195,10 @@
     <string name="bootstrap_cancel_installation">Cancel Installation</string>
 
     <!-- Agent Screen -->
-    <string name="agent_autonomous_title">Autonomous AI Developer Agent</string>
-    <string name="agent_autonomous_desc">Give the agent a coding task. It can write code, run shell commands in PRoot Debian, test outputs, and fix bugs autonomously.</string>
-    <string name="agent_input_placeholder_running">Agent is executing task...</string>
-    <string name="agent_input_placeholder_idle">Describe a task (e.g., \'Create a Python script to fetch data\')...</string>
+    <string name="agent_autonomous_title">Start Chat</string>
+    <string name="agent_autonomous_desc">Ask a question or describe a task to begin.</string>
+    <string name="agent_input_placeholder_running">Agent is working...</string>
+    <string name="agent_input_placeholder_idle">Describe a task...</string>
     <string name="agent_send_instruction">Send instruction</string>
     <string name="agent_switch_model">Switch model</string>
     <string name="agent_select_model">Select Model</string>

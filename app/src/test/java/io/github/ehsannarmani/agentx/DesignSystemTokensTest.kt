@@ -19,23 +19,23 @@ class DesignSystemTokensTest {
 
     @Test
     fun brandColors_adhereToDesignSystemPalette() {
-        // Indigo Brand #6366F1
-        assertEquals(0xFF6366F1.toInt(), BrandPrimary.toArgb())
+        // Electric Blue Brand #3B82F6
+        assertEquals(0xFF3B82F6.toInt(), BrandPrimary.toArgb())
 
-        // Dark Theme Tokens
-        assertEquals(0xFF0B0D14.toInt(), DarkAppColors.background.toArgb())
-        assertEquals(0xFF151925.toInt(), DarkAppColors.surface.toArgb())
-        assertEquals(0xFF1B2130.toInt(), DarkAppColors.surfaceElevated.toArgb())
-        assertEquals(0xFF222A3A.toInt(), DarkAppColors.surfaceVariant.toArgb())
-        assertEquals(0xFF293246.toInt(), DarkAppColors.border.toArgb())
-        assertEquals(0xFF1D2533.toInt(), DarkAppColors.borderSubtle.toArgb())
-        assertEquals(0xFFF1F5F9.toInt(), DarkAppColors.textPrimary.toArgb())
+        // Dark Theme Tokens (Graphite & Electric Blue)
+        assertEquals(0xFF101418.toInt(), DarkAppColors.background.toArgb())
+        assertEquals(0xFF1A222B.toInt(), DarkAppColors.surface.toArgb())
+        assertEquals(0xFF222D38.toInt(), DarkAppColors.surfaceElevated.toArgb())
+        assertEquals(0xFF1E2833.toInt(), DarkAppColors.surfaceVariant.toArgb())
+        assertEquals(0xFF2B3540.toInt(), DarkAppColors.border.toArgb())
+        assertEquals(0xFF232D37.toInt(), DarkAppColors.borderSubtle.toArgb())
+        assertEquals(0xFFE8EDF2.toInt(), DarkAppColors.textPrimary.toArgb())
         assertTrue(DarkAppColors.isDark)
 
         // Light Theme Tokens
-        assertEquals(0xFFF7F8FC.toInt(), LightAppColors.background.toArgb())
+        assertEquals(0xFFF4F6F8.toInt(), LightAppColors.background.toArgb())
         assertEquals(0xFFFFFFFF.toInt(), LightAppColors.surface.toArgb())
-        assertEquals(0xFF171B2A.toInt(), LightAppColors.textPrimary.toArgb())
+        assertEquals(0xFF0F172A.toInt(), LightAppColors.textPrimary.toArgb())
         assertFalse(LightAppColors.isDark)
 
         // Contrast between background and surfaces

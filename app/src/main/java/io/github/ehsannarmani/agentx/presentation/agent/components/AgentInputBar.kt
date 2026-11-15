@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenu
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +30,7 @@ import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.inputs.AppTextField
+import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppDivider
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
@@ -50,14 +51,17 @@ fun AgentInputBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = AppTheme.colors.surface,
-        tonalElevation = 4.dp
+        tonalElevation = 0.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+            ) {
             // Model selector pill above text field
             if (currentModel.isNotBlank()) {
                 var showModelMenu by remember { mutableStateOf(false) }
@@ -111,7 +115,7 @@ fun AgentInputBar(
                         }
 
                         if (canSwitchModel) {
-                            DropdownMenu(
+                            AppDropdownMenu(
                                 expanded = showModelMenu,
                                 onDismissRequest = { showModelMenu = false }
                             ) {
@@ -123,7 +127,8 @@ fun AgentInputBar(
                                 )
                                 availableModels.forEach { model ->
                                     val isSelected = model == currentModel
-                                    DropdownMenuItem(
+                                    AppDropdownMenuItem(
+                                        isSelected = isSelected,
                                         text = {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -172,6 +177,7 @@ fun AgentInputBar(
                     enabled = enabled && !isRunning,
                     singleLine = false,
                     maxLines = 4,
+                    containerColor = AppTheme.colors.surfaceElevated,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -188,7 +194,7 @@ fun AgentInputBar(
                         contentDescription = stringResource(R.string.agent_send_instruction),
                         onClick = onSend,
                         enabled = enabled && value.isNotBlank(),
-                        tint = if (value.isNotBlank()) AppTheme.colors.accentCyan else AppTheme.colors.textTertiary,
+                        tint = if (value.isNotBlank()) AppTheme.colors.primary else AppTheme.colors.textTertiary,
                         size = 48.dp,
                         iconSize = AppTheme.dimensions.iconMd
                     )
@@ -196,6 +202,7 @@ fun AgentInputBar(
             }
         }
     }
+}
 }
 
 @ThemePreviews

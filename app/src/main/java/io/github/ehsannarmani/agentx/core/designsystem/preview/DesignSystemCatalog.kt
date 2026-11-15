@@ -117,7 +117,7 @@ fun DesignSystemCatalog(modifier: Modifier = Modifier) {
                 ColorSwatch("Primary Dark", AppTheme.colors.primaryDark)
                 ColorSwatch("Primary Light", AppTheme.colors.primaryLight)
                 ColorSwatch("Secondary", AppTheme.colors.secondary)
-                ColorSwatch("Accent Cyan", AppTheme.colors.accentCyan)
+                ColorSwatch("Accent Sky", AppTheme.colors.accentCyan)
                 ColorSwatch("Success", AppTheme.colors.success)
                 ColorSwatch("Warning", AppTheme.colors.warning)
                 ColorSwatch("Error", AppTheme.colors.error)
@@ -146,7 +146,7 @@ fun DesignSystemCatalog(modifier: Modifier = Modifier) {
                     Text(text = "Body Medium (14sp Regular)", style = AppTheme.typography.bodyMedium, color = AppTheme.colors.textSecondary)
                     Text(text = "Label Medium (12sp Medium)", style = AppTheme.typography.labelMedium, color = AppTheme.colors.textTertiary)
                     Text(text = "Caption (11sp Regular)", style = AppTheme.typography.caption, color = AppTheme.colors.textTertiary)
-                    Text(text = "OVERLINE (10sp SemiBold Uppercase)", style = AppTheme.typography.overline, color = AppTheme.colors.accentCyan)
+                    Text(text = "OVERLINE (10sp SemiBold Uppercase)", style = AppTheme.typography.overline, color = AppTheme.colors.primary)
                 }
             }
 
@@ -257,7 +257,7 @@ fun DesignSystemCatalog(modifier: Modifier = Modifier) {
 
             ElevatedSurface {
                 Text(
-                    text = "Elevated Surface Container (#1B2130)",
+                    text = "Elevated Surface Container (#222D38)",
                     style = AppTheme.typography.bodyMedium,
                     color = AppTheme.colors.textPrimary
                 )

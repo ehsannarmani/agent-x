@@ -67,8 +67,6 @@ private val TerminalBgColor = Color(0xFF0B0F14)       // Deep Obsidian Dark Back
 private val TerminalPrimaryGreen = Color(0xFF22C55E)  // Phosphor Green for prompt symbols
 private val TerminalBrightGreen = Color(0xFF4ADE80)   // Mint / Bright Green for user@host & commands
 private val TerminalDimGreen = Color(0xFF166534)     // Border / Subtle Green
-private val TerminalBarBg = Color(0xFF0F1722)
-private val TerminalBorderGreen = Color(0xFF1E3A2F)
 
 @Composable
 fun TerminalScreen(
@@ -229,9 +227,9 @@ fun TerminalScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(TerminalBarBg)
+                    .background(AppTheme.colors.surface)
             ) {
-                AppDivider(color = TerminalBorderGreen)
+                AppDivider(color = AppTheme.colors.border)
 
                 // Interactive Accessory Toolbar (ESC, TAB, CTRL, ALT, Arrows, Space, Enter, Backspace, Ctrl+C, Clear)
                 TerminalAccessoryBar(
@@ -453,24 +451,24 @@ private fun TerminalKeyChip(
     onClick: () -> Unit
 ) {
     val backgroundColor = when {
-        isActive -> TerminalPrimaryGreen
-        isDestructive -> Color(0x33EF4444)
-        isAccent -> Color(0xFF143022)
-        else -> Color(0xFF131D24)
+        isActive -> AppTheme.colors.primary
+        isDestructive -> AppTheme.colors.error.copy(alpha = 0.15f)
+        isAccent -> AppTheme.colors.primary.copy(alpha = 0.15f)
+        else -> AppTheme.colors.surfaceElevated
     }
 
     val contentColor = when {
-        isActive -> Color(0xFF052E16)
-        isDestructive -> Color(0xFFF87171)
-        isAccent -> TerminalBrightGreen
-        else -> TerminalPrimaryGreen
+        isActive -> Color.White
+        isDestructive -> AppTheme.colors.error
+        isAccent -> AppTheme.colors.primaryLight
+        else -> AppTheme.colors.textPrimary
     }
 
     val borderColor = when {
-        isActive -> TerminalBrightGreen
-        isDestructive -> Color(0x66EF4444)
-        isAccent -> TerminalDimGreen
-        else -> TerminalBorderGreen
+        isActive -> AppTheme.colors.primaryLight
+        isDestructive -> AppTheme.colors.error.copy(alpha = 0.4f)
+        isAccent -> AppTheme.colors.primary.copy(alpha = 0.35f)
+        else -> AppTheme.colors.border
     }
 
     Box(

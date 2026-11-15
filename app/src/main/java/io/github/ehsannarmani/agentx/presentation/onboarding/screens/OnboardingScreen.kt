@@ -275,7 +275,7 @@ private fun LinuxSetupStep(
         AppCard(
             borderColor = when (state.linuxRuntimeState) {
                 is RuntimeState.Ready -> AppTheme.colors.primary
-                is RuntimeState.Bootstrapping -> AppTheme.colors.accentCyan
+                is RuntimeState.Bootstrapping -> AppTheme.colors.primaryLight
                 else -> AppTheme.colors.borderSubtle
             }
         ) {
@@ -303,7 +303,7 @@ private fun LinuxSetupStep(
 
                     val (badgeText, badgeType) = when (val rState = state.linuxRuntimeState) {
                         is RuntimeState.Ready -> stringResource(R.string.ready) to StatusType.Success
-                        is RuntimeState.Bootstrapping -> stringResource(R.string.settings_status_installing) to StatusType.Accent
+                        is RuntimeState.Bootstrapping -> stringResource(R.string.settings_status_installing) to StatusType.Info
                         is RuntimeState.Error -> stringResource(R.string.error) to StatusType.Error
                         else -> stringResource(R.string.settings_status_not_installed) to StatusType.Neutral
                     }

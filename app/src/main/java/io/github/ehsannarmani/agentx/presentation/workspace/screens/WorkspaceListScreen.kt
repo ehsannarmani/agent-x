@@ -441,7 +441,7 @@ fun WorkspaceCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (item.isActive) {
-                        StatusBadge(text = stringResource(R.string.active), type = StatusType.Accent)
+                        StatusBadge(text = stringResource(R.string.active), type = StatusType.Info)
                     }
                     StatusBadge(
                         text = stringResource(R.string.workspaces_chats_count, item.conversationCount),

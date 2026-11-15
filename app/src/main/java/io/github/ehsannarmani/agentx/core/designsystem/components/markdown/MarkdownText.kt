@@ -57,7 +57,8 @@ fun MarkdownContent(
 
     val primaryTextColor = AppTheme.colors.textPrimary
     val secondaryTextColor = AppTheme.colors.textSecondary
-    val accentCyanColor = AppTheme.colors.accentCyan
+    val primaryColor = AppTheme.colors.primary
+    val primaryLightColor = AppTheme.colors.primaryLight
 
     val content = @Composable {
         Column(
@@ -68,12 +69,12 @@ fun MarkdownContent(
                 when (block) {
                     is MarkdownBlock.Heading -> {
                         val style = when (block.level) {
-                            1 -> AppTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, color = accentCyanColor)
+                            1 -> AppTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, color = primaryColor)
                             2 -> AppTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = primaryTextColor)
                             else -> AppTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = primaryTextColor)
                         }
-                        val annotated = remember(block.text, style.color) {
-                            buildInlineMarkdown(block.text, style.color, uriHandler)
+                        val annotated = remember(block.text, style.color, primaryLightColor) {
+                            buildInlineMarkdown(block.text, style.color, primaryLightColor, primaryLightColor, uriHandler)
                         }
                         Text(
                             text = annotated,
@@ -101,13 +102,13 @@ fun MarkdownContent(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(3.dp)
-                                    .height(24.dp)
-                                    .background(accentCyanColor, AppTheme.shapes.small)
+                                .width(3.dp)
+                                .height(24.dp)
+                                .background(primaryColor, AppTheme.shapes.small)
                             )
                             Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                            val annotated = remember(block.text, secondaryTextColor) {
-                                buildInlineMarkdown(block.text, secondaryTextColor, uriHandler)
+                            val annotated = remember(block.text, secondaryTextColor, primaryLightColor) {
+                                buildInlineMarkdown(block.text, secondaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
                             }
                             Text(
                                 text = annotated,
@@ -128,11 +129,11 @@ fun MarkdownContent(
                             Text(
                                 text = bulletText,
                                 style = AppTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = accentCyanColor,
+                                color = primaryLightColor,
                                 modifier = Modifier.padding(start = 4.dp, end = 4.dp)
                             )
-                            val annotated = remember(block.text, primaryTextColor) {
-                                buildInlineMarkdown(block.text, primaryTextColor, uriHandler)
+                            val annotated = remember(block.text, primaryTextColor, primaryLightColor) {
+                                buildInlineMarkdown(block.text, primaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
                             }
                             Text(
                                 text = annotated,
@@ -148,8 +149,8 @@ fun MarkdownContent(
                     }
 
                     is MarkdownBlock.Paragraph -> {
-                        val annotated = remember(block.text, primaryTextColor) {
-                            buildInlineMarkdown(block.text, primaryTextColor, uriHandler)
+                        val annotated = remember(block.text, primaryTextColor, primaryLightColor) {
+                            buildInlineMarkdown(block.text, primaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
                         }
                         Text(
                             text = annotated,
@@ -290,6 +291,8 @@ fun parseMarkdownBlocks(text: String): List<MarkdownBlock> {
 fun buildInlineMarkdown(
     text: String,
     baseColor: androidx.compose.ui.graphics.Color,
+    linkColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF60A5FA),
+    codeColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF60A5FA),
     uriHandler: androidx.compose.ui.platform.UriHandler? = null
 ): AnnotatedString {
     return buildAnnotatedString {
@@ -344,7 +347,7 @@ fun buildInlineMarkdown(
                         url = linkUrl,
                         styles = TextLinkStyles(
                             style = SpanStyle(
-                                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                                color = linkColor,
                                 textDecoration = TextDecoration.Underline,
                                 fontWeight = FontWeight.Medium
                             )
@@ -362,7 +365,7 @@ fun buildInlineMarkdown(
                         url = bareUrl,
                         styles = TextLinkStyles(
                             style = SpanStyle(
-                                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                                color = linkColor,
                                 textDecoration = TextDecoration.Underline
                             )
                         ),
@@ -378,8 +381,8 @@ fun buildInlineMarkdown(
                     pushStyle(
                         SpanStyle(
                             fontFamily = FontFamily.Monospace,
-                            background = androidx.compose.ui.graphics.Color(0x3338BDF8),
-                            color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                            background = codeColor.copy(alpha = 0.15f),
+                            color = codeColor,
                             fontSize = 13.sp
                         )
                     )

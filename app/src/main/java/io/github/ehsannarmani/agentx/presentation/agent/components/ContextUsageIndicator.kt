@@ -47,7 +47,7 @@ fun ContextUsageIndicator(
         targetValue = when {
             contextUsage.usedPercentage > 0.85f -> AppTheme.colors.error
             contextUsage.usedPercentage > 0.70f -> AppTheme.colors.warning
-            else -> AppTheme.colors.accentCyan
+            else -> AppTheme.colors.primary
         },
         label = "context_progress_color"
     )
