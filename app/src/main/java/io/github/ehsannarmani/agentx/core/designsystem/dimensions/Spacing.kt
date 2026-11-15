@@ -9,6 +9,9 @@ import androidx.compose.ui.unit.dp
  */
 @Immutable
 data class AppSpacing(
+    // Centralized screen/page horizontal padding token
+    val screenHorizontal: Dp = 24.dp,
+
     val xxs: Dp = 2.dp,
     val xs: Dp = 4.dp,
     val sm: Dp = 8.dp,

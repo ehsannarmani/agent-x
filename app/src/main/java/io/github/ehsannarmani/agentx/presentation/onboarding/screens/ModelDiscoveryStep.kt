@@ -62,7 +62,7 @@ fun ModelDiscoveryStep(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = AppTheme.spacing.lg, vertical = AppTheme.spacing.md),
+            .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
     ) {
         SectionHeader(

@@ -205,7 +205,7 @@ private fun LinuxSetupStep(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(AppTheme.spacing.xl)
+            .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.xl)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
     ) {

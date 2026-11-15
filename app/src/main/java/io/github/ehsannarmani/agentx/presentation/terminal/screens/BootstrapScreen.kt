@@ -74,7 +74,7 @@ fun BootstrapScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = AppTheme.spacing.lg, vertical = AppTheme.spacing.md)
+                .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
         ) {

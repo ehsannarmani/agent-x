@@ -1,7 +1,9 @@
 ﻿package io.github.ehsannarmani.agentx.core.designsystem.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import compose.icons.FeatherIcons
 import compose.icons.TablerIcons
+import compose.icons.feathericons.Play
 import compose.icons.tablericons.AlertCircle
 import compose.icons.tablericons.AlertTriangle
 import compose.icons.tablericons.ArrowLeft
@@ -23,6 +25,7 @@ import compose.icons.tablericons.FileText
 import compose.icons.tablericons.Folder
 import compose.icons.tablericons.GitBranch
 import compose.icons.tablericons.InfoCircle
+import compose.icons.tablericons.PlayCard
 import compose.icons.tablericons.PlayerPlay
 import compose.icons.tablericons.Plus
 import compose.icons.tablericons.Prompt
@@ -54,7 +57,7 @@ object AppIcons {
     val Settings: ImageVector = TablerIcons.Settings
     val Trash: ImageVector = TablerIcons.Trash
     val Copy: ImageVector = TablerIcons.Copy
-    val Play: ImageVector = TablerIcons.PlayerPlay
+    val Play: ImageVector = FeatherIcons.Play
 
     // Inputs & Forms
     val Search: ImageVector = TablerIcons.Search

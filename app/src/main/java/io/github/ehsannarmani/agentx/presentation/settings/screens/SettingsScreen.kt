@@ -96,7 +96,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(AppTheme.spacing.lg),
+            contentPadding = PaddingValues(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.lg),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
         ) {
             // 1. AI Provider Configuration Section

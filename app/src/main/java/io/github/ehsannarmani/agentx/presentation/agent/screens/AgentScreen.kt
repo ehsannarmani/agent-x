@@ -232,7 +232,7 @@ fun AgentScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.xs),
+                        .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ContextUsageIndicator(
@@ -289,7 +289,7 @@ fun AgentScreen(
 
                 // Security Approval Card (Pinned if active)
                 if (state.activeApproval != null) {
-                    Box(modifier = Modifier.padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.sm)) {
+                    Box(modifier = Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.sm)) {
                         ApprovalCard(
                             approval = state.activeApproval,
                             onApprove = { onIntent(AgentIntent.ApproveTool(state.activeApproval.toolCallId)) },
@@ -338,7 +338,7 @@ fun AgentScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(AppTheme.spacing.md),
+                        contentPadding = PaddingValues(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md),
                         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
                     ) {
                         items(
@@ -389,7 +389,7 @@ fun AgentScreen(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = AppTheme.spacing.lg, end = AppTheme.spacing.lg)
+                    .padding(bottom = AppTheme.spacing.lg, end = AppTheme.spacing.screenHorizontal)
             ) {
                 FloatingActionButton(
                     onClick = {

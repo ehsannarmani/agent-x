@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,7 +60,7 @@ fun AgentInputBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.sm),
+                    .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
             ) {
             // Model selector pill above text field
@@ -123,7 +124,7 @@ fun AgentInputBar(
                                     text = stringResource(R.string.agent_select_model),
                                     style = AppTheme.typography.captionBold,
                                     color = AppTheme.colors.textSecondary,
-                                    modifier = Modifier.padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.xs)
+                                    modifier = Modifier.padding(horizontal = AppTheme.spacing.md, vertical = 8.dp)
                                 )
                                 availableModels.forEach { model ->
                                     val isSelected = model == currentModel

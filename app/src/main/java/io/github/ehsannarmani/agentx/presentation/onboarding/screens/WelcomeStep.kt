@@ -49,7 +49,7 @@ fun WelcomeStep(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppTheme.spacing.lg, vertical = AppTheme.spacing.md),
+            .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {

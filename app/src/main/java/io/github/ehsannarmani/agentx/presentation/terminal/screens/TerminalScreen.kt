@@ -296,7 +296,7 @@ fun TerminalScreen(
             } else {
                 TerminalWelcomeBanner(
                     profile = state.activeProfile,
-                    modifier = Modifier.padding(AppTheme.spacing.lg)
+                    modifier = Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.lg)
                 )
             }
         }
