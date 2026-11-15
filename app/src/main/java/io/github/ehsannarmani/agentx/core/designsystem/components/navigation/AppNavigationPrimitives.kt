@@ -19,8 +19,13 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,6 +147,72 @@ fun DialogContainer(
                         if (confirmButton != null) {
                             confirmButton()
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState? = null,
+    title: String? = null,
+    confirmButton: @Composable (() -> Unit)? = null,
+    dismissButton: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val actualSheetState = sheetState ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = actualSheetState,
+        modifier = modifier,
+        containerColor = AppTheme.colors.surfaceElevated,
+        contentColor = AppTheme.colors.textPrimary,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = AppTheme.spacing.md, bottom = AppTheme.spacing.sm)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(AppTheme.colors.border)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppTheme.spacing.xl)
+                .padding(bottom = AppTheme.spacing.xxl)
+        ) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = AppTheme.typography.titleLarge,
+                    color = AppTheme.colors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(AppTheme.spacing.md))
+            }
+
+            content()
+
+            if (confirmButton != null || dismissButton != null) {
+                Spacer(modifier = Modifier.height(AppTheme.spacing.xl))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dismissButton != null) {
+                        dismissButton()
+                        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                    }
+                    if (confirmButton != null) {
+                        confirmButton()
                     }
                 }
             }

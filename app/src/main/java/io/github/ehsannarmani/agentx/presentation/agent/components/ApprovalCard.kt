@@ -21,7 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.agent.engine.PendingApproval
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
@@ -65,20 +67,20 @@ fun ApprovalCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = AppIcons.Warning,
-                        contentDescription = "Security Alert",
+                        contentDescription = stringResource(R.string.agent_security_approval_title),
                         tint = AppTheme.colors.warning,
                         modifier = Modifier.size(AppTheme.dimensions.iconMd)
                     )
                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                     Text(
-                        text = "Security Approval Required",
+                        text = stringResource(R.string.agent_security_approval_title),
                         style = AppTheme.typography.titleSmall,
                         color = AppTheme.colors.textPrimary
                     )
                 }
 
                 StatusBadge(
-                    text = "High Impact",
+                    text = stringResource(R.string.agent_security_high_impact),
                     type = StatusType.Warning,
                     leadingDot = true
                 )
@@ -94,7 +96,7 @@ fun ApprovalCard(
             // Tool and command details
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Requested Operation: ${approval.toolName}",
+                    text = stringResource(R.string.agent_requested_operation, approval.toolName),
                     style = AppTheme.typography.captionBold,
                     color = AppTheme.colors.textSecondary
                 )
@@ -109,8 +111,8 @@ fun ApprovalCard(
                 AppTextField(
                     value = rejectionReason,
                     onValueChange = { rejectionReason = it },
-                    placeholder = "Explain why this command was rejected...",
-                    label = "Rejection Feedback (Optional)",
+                    placeholder = stringResource(R.string.agent_rejection_feedback_placeholder),
+                    label = stringResource(R.string.agent_rejection_feedback_label),
                     singleLine = false,
                     maxLines = 3
                 )
@@ -122,7 +124,7 @@ fun ApprovalCard(
                 horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
             ) {
                 DestructiveButton(
-                    text = if (showRejectReasonInput) "Confirm Reject" else "Reject",
+                    text = if (showRejectReasonInput) stringResource(R.string.agent_confirm_reject) else stringResource(R.string.remove),
                     onClick = {
                         if (!showRejectReasonInput) {
                             showRejectReasonInput = true
@@ -135,7 +137,7 @@ fun ApprovalCard(
                 )
 
                 PrimaryButton(
-                    text = "Approve & Execute",
+                    text = stringResource(R.string.agent_approve_execute),
                     onClick = onApprove,
                     modifier = Modifier.weight(1f),
                     leadingIcon = AppIcons.Check

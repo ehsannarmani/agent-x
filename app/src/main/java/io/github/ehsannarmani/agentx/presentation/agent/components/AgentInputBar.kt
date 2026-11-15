@@ -23,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.inputs.AppTextField
@@ -100,7 +102,7 @@ fun AgentInputBar(
                                 if (canSwitchModel) {
                                     Icon(
                                         imageVector = AppIcons.ChevronDown,
-                                        contentDescription = "Switch model",
+                                        contentDescription = stringResource(R.string.agent_switch_model),
                                         tint = AppTheme.colors.textSecondary,
                                         modifier = Modifier.size(13.dp)
                                     )
@@ -114,7 +116,7 @@ fun AgentInputBar(
                                 onDismissRequest = { showModelMenu = false }
                             ) {
                                 Text(
-                                    text = "Select Model",
+                                    text = stringResource(R.string.agent_select_model),
                                     style = AppTheme.typography.captionBold,
                                     color = AppTheme.colors.textSecondary,
                                     modifier = Modifier.padding(horizontal = AppTheme.spacing.md, vertical = AppTheme.spacing.xs)
@@ -138,7 +140,7 @@ fun AgentInputBar(
                                                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                                                     Icon(
                                                         imageVector = AppIcons.Check,
-                                                        contentDescription = "Selected",
+                                                        contentDescription = null,
                                                         tint = AppTheme.colors.primary,
                                                         modifier = Modifier.size(16.dp)
                                                     )
@@ -166,7 +168,7 @@ fun AgentInputBar(
                 AppTextField(
                     value = value,
                     onValueChange = onValueChange,
-                    placeholder = if (isRunning) "Agent is executing task..." else "Describe a task (e.g., 'Create a Python script to fetch data')...",
+                    placeholder = if (isRunning) stringResource(R.string.agent_input_placeholder_running) else stringResource(R.string.agent_input_placeholder_idle),
                     enabled = enabled && !isRunning,
                     singleLine = false,
                     maxLines = 4,
@@ -175,7 +177,7 @@ fun AgentInputBar(
 
                 if (isRunning) {
                     DestructiveButton(
-                        text = "Stop",
+                        text = stringResource(R.string.stop),
                         onClick = onStop,
                         leadingIcon = AppIcons.Close,
                         modifier = Modifier.padding(bottom = 2.dp)
@@ -183,7 +185,7 @@ fun AgentInputBar(
                 } else {
                     IconButton(
                         icon = AppIcons.Play,
-                        contentDescription = "Send instruction",
+                        contentDescription = stringResource(R.string.agent_send_instruction),
                         onClick = onSend,
                         enabled = enabled && value.isNotBlank(),
                         tint = if (value.isNotBlank()) AppTheme.colors.accentCyan else AppTheme.colors.textTertiary,

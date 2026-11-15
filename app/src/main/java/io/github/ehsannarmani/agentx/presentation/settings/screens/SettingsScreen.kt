@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,9 +28,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.OutlinedButton
@@ -37,8 +40,8 @@ import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.Primar
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.SecondaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
 import io.github.ehsannarmani.agentx.core.designsystem.components.inputs.AppTextField
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppBottomSheet
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppToolbar
-import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.DialogContainer
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusBadge
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusType
 import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppCard
@@ -54,6 +57,7 @@ import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
 import io.github.ehsannarmani.agentx.presentation.terminal.components.BootstrapProgressContent
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     providerConfig: ProviderConfig?,
@@ -72,19 +76,19 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showReinstallConfirmDialog by remember { mutableStateOf(false) }
-    var showEditConnectionDialog by remember { mutableStateOf(false) }
-    var showManageModelsDialog by remember { mutableStateOf(false) }
+    var showReinstallConfirmSheet by remember { mutableStateOf(false) }
+    var showEditConnectionSheet by remember { mutableStateOf(false) }
+    var showManageModelsSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = AppTheme.colors.background,
         topBar = {
             AppToolbar(
-                title = "Settings",
+                title = stringResource(R.string.settings_title),
                 navigationIcon = AppIcons.ArrowLeft,
                 onNavigationClick = onNavigateBack,
-                navigationIconContentDescription = "Back"
+                navigationIconContentDescription = stringResource(R.string.back)
             )
         }
     ) { innerPadding ->
@@ -98,8 +102,8 @@ fun SettingsScreen(
             // 1. AI Provider Configuration Section
             item(key = "section_provider") {
                 SectionHeader(
-                    title = "AI Provider & Models",
-                    subtitle = "Configured inference endpoint and active models"
+                    title = stringResource(R.string.settings_section_provider_title),
+                    subtitle = stringResource(R.string.settings_section_provider_subtitle)
                 )
             }
 
@@ -121,20 +125,20 @@ fun SettingsScreen(
                                     tint = AppTheme.colors.primary
                                 )
                                 Text(
-                                    text = providerConfig?.name ?: "Custom Provider",
+                                    text = providerConfig?.name ?: stringResource(R.string.settings_custom_provider),
                                     style = AppTheme.typography.titleMedium,
                                     color = AppTheme.colors.textPrimary
                                 )
                             }
                             StatusBadge(
-                                text = if (providerConfig != null) "Connected" else "Not Configured",
+                                text = if (providerConfig != null) stringResource(R.string.settings_status_connected) else stringResource(R.string.settings_status_not_configured),
                                 type = if (providerConfig != null) StatusType.Success else StatusType.Neutral
                             )
                         }
 
                         if (providerConfig != null) {
                             Text(
-                                text = "Base URL: ${providerConfig.baseUrl}",
+                                text = stringResource(R.string.settings_base_url_format, providerConfig.baseUrl),
                                 style = AppTheme.typography.filePath,
                                 color = AppTheme.colors.textSecondary
                             )
@@ -142,7 +146,7 @@ fun SettingsScreen(
 
                         if (configuredModels.isNotEmpty()) {
                             Text(
-                                text = "Configured Models (${configuredModels.size}):",
+                                text = stringResource(R.string.settings_configured_models_count, configuredModels.size),
                                 style = AppTheme.typography.caption,
                                 color = AppTheme.colors.textTertiary
                             )
@@ -156,7 +160,7 @@ fun SettingsScreen(
                                 }
                                 if (configuredModels.size > 4) {
                                     Text(
-                                        text = "+${configuredModels.size - 4} more",
+                                        text = stringResource(R.string.settings_more_models, configuredModels.size - 4),
                                         style = AppTheme.typography.caption,
                                         color = AppTheme.colors.textTertiary,
                                         modifier = Modifier.padding(top = 3.dp)
@@ -170,14 +174,14 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
                         ) {
                             SecondaryButton(
-                                text = "Edit Connection",
-                                onClick = { showEditConnectionDialog = true },
+                                text = stringResource(R.string.settings_edit_connection),
+                                onClick = { showEditConnectionSheet = true },
                                 leadingIcon = AppIcons.Settings,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedButton(
-                                text = "Manage Models",
-                                onClick = { showManageModelsDialog = true },
+                                text = stringResource(R.string.settings_manage_models),
+                                onClick = { showManageModelsSheet = true },
                                 leadingIcon = AppIcons.Code,
                                 modifier = Modifier.weight(1f)
                             )
@@ -189,8 +193,8 @@ fun SettingsScreen(
             // 2. Linux Runtime Userspace Section
             item(key = "section_linux") {
                 SectionHeader(
-                    title = "Linux Userspace Environment",
-                    subtitle = "Debian PRoot container execution runtime"
+                    title = stringResource(R.string.settings_section_linux_title),
+                    subtitle = stringResource(R.string.settings_section_linux_subtitle)
                 )
             }
 
@@ -212,23 +216,23 @@ fun SettingsScreen(
                                     tint = AppTheme.colors.primary
                                 )
                                 Text(
-                                    text = "Debian 12 (Bookworm)",
+                                    text = stringResource(R.string.settings_linux_debian_title),
                                     style = AppTheme.typography.titleMedium,
                                     color = AppTheme.colors.textPrimary
                                 )
                             }
 
                             val (statusText, statusType) = when (linuxRuntimeState) {
-                                is RuntimeState.Ready -> "Ready" to StatusType.Success
-                                is RuntimeState.Bootstrapping -> "Installing" to StatusType.Accent
-                                is RuntimeState.Error -> "Error" to StatusType.Error
-                                else -> "Not Installed" to StatusType.Neutral
+                                is RuntimeState.Ready -> stringResource(R.string.ready) to StatusType.Success
+                                is RuntimeState.Bootstrapping -> stringResource(R.string.settings_status_installing) to StatusType.Accent
+                                is RuntimeState.Error -> stringResource(R.string.error) to StatusType.Error
+                                else -> stringResource(R.string.settings_status_not_installed) to StatusType.Neutral
                             }
                             StatusBadge(text = statusText, type = statusType)
                         }
 
                         Text(
-                            text = "Self-contained PRoot Linux userspace running directly on Android without root access. Used by the agent for file tools, package installations, and bash commands.",
+                            text = stringResource(R.string.settings_linux_description),
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.textSecondary
                         )
@@ -237,8 +241,8 @@ fun SettingsScreen(
                             BootstrapProgressContent(state = linuxRuntimeState.state)
                         } else {
                             OutlinedButton(
-                                text = "Reinstall / Reset Environment",
-                                onClick = { showReinstallConfirmDialog = true },
+                                text = stringResource(R.string.settings_reinstall_button),
+                                onClick = { showReinstallConfirmSheet = true },
                                 leadingIcon = AppIcons.Refresh,
                                 fullWidth = true
                             )
@@ -250,8 +254,8 @@ fun SettingsScreen(
             // 3. Storage Permissions Section
             item(key = "section_storage") {
                 SectionHeader(
-                    title = "Device Storage & Scoped Access",
-                    subtitle = "Host filesystem boundary for project workspaces"
+                    title = stringResource(R.string.settings_section_storage_title),
+                    subtitle = stringResource(R.string.settings_section_storage_subtitle)
                 )
             }
 
@@ -273,26 +277,26 @@ fun SettingsScreen(
                                     tint = AppTheme.colors.primary
                                 )
                                 Text(
-                                    text = "All Files Access",
+                                    text = stringResource(R.string.settings_all_files_access),
                                     style = AppTheme.typography.titleMedium,
                                     color = AppTheme.colors.textPrimary
                                 )
                             }
                             StatusBadge(
-                                text = if (hasStoragePermission) "Authorized" else "Denied",
+                                text = if (hasStoragePermission) stringResource(R.string.settings_status_authorized) else stringResource(R.string.settings_status_denied),
                                 type = if (hasStoragePermission) StatusType.Success else StatusType.Warning
                             )
                         }
 
                         Text(
-                            text = "Project directory bind mounts require All Files Access so that file changes are live and shared directly between PRoot and Android.",
+                            text = stringResource(R.string.settings_storage_description),
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.textSecondary
                         )
 
                         if (!hasStoragePermission) {
                             PrimaryButton(
-                                text = "Authorize Storage Access",
+                                text = stringResource(R.string.settings_authorize_storage_button),
                                 onClick = onOpenStorageSettings,
                                 leadingIcon = AppIcons.Check,
                                 fullWidth = true
@@ -304,22 +308,22 @@ fun SettingsScreen(
         }
     }
 
-    // Dialog 1: Reinstall Environment Confirmation Warning Dialog
-    if (showReinstallConfirmDialog) {
-        DialogContainer(
-            onDismissRequest = { showReinstallConfirmDialog = false },
-            title = "Reinstall Linux Environment",
+    // Bottom Sheet 1: Reinstall Environment Confirmation Warning Sheet
+    if (showReinstallConfirmSheet) {
+        AppBottomSheet(
+            onDismissRequest = { showReinstallConfirmSheet = false },
+            title = stringResource(R.string.settings_reinstall_confirm_title),
             dismissButton = {
                 OutlinedButton(
-                    text = "Cancel",
-                    onClick = { showReinstallConfirmDialog = false }
+                    text = stringResource(R.string.cancel),
+                    onClick = { showReinstallConfirmSheet = false }
                 )
             },
             confirmButton = {
                 DestructiveButton(
-                    text = "Yes, Reinstall",
+                    text = stringResource(R.string.settings_reinstall_confirm_button),
                     onClick = {
-                        showReinstallConfirmDialog = false
+                        showReinstallConfirmSheet = false
                         onReinstallRuntime()
                     }
                 )
@@ -327,12 +331,12 @@ fun SettingsScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
                 Text(
-                    text = "Are you sure you want to reinstall the Linux environment?",
+                    text = stringResource(R.string.settings_reinstall_confirm_message),
                     style = AppTheme.typography.titleSmall,
                     color = AppTheme.colors.textPrimary
                 )
                 Text(
-                    text = "• All packages and tools installed via apt (such as git, python, gh, etc.) will be deleted and reset to factory defaults.\n• Your project workspaces will remain preserved.",
+                    text = stringResource(R.string.settings_reinstall_confirm_details),
                     style = AppTheme.typography.bodySmall,
                     color = AppTheme.colors.textSecondary
                 )
@@ -340,8 +344,8 @@ fun SettingsScreen(
         }
     }
 
-    // Dialog 2: Edit Provider Connection Dialog
-    if (showEditConnectionDialog) {
+    // Bottom Sheet 2: Edit Provider Connection Sheet
+    if (showEditConnectionSheet) {
         var editBaseUrl by remember(providerConfig) {
             mutableStateOf(providerConfig?.baseUrl ?: "https://api.openai.com/v1")
         }
@@ -355,25 +359,25 @@ fun SettingsScreen(
         var errorMessage by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
 
-        DialogContainer(
-            onDismissRequest = { showEditConnectionDialog = false },
-            title = "Edit Provider Connection",
+        AppBottomSheet(
+            onDismissRequest = { showEditConnectionSheet = false },
+            title = stringResource(R.string.settings_edit_connection_title),
             dismissButton = {
                 OutlinedButton(
-                    text = "Cancel",
-                    onClick = { showEditConnectionDialog = false }
+                    text = stringResource(R.string.cancel),
+                    onClick = { showEditConnectionSheet = false }
                 )
             },
             confirmButton = {
                 PrimaryButton(
-                    text = if (isSaving) "Saving..." else "Save Changes",
+                    text = if (isSaving) stringResource(R.string.saving) else stringResource(R.string.save_changes),
                     onClick = {
                         isSaving = true
                         errorMessage = null
                         onUpdateProviderConnection(editBaseUrl, editApiKey) { success, err ->
                             isSaving = false
                             if (success) {
-                                showEditConnectionDialog = false
+                                showEditConnectionSheet = false
                             } else {
                                 errorMessage = err
                             }
@@ -391,8 +395,8 @@ fun SettingsScreen(
                         errorMessage = null
                         testResult = null
                     },
-                    label = "Base URL",
-                    placeholder = "https://api.openai.com/v1"
+                    label = stringResource(R.string.settings_field_base_url),
+                    placeholder = stringResource(R.string.settings_field_base_url_placeholder)
                 )
 
                 AppTextField(
@@ -401,14 +405,14 @@ fun SettingsScreen(
                         editApiKey = it
                         testResult = null
                     },
-                    label = "API Key (Optional)",
-                    placeholder = "Optional — leave empty for local models",
-                    helperText = "Encrypted in Android Keystore. Leave empty for local servers (e.g. Ollama).",
+                    label = stringResource(R.string.settings_field_api_key_optional),
+                    placeholder = stringResource(R.string.settings_field_api_key_placeholder),
+                    helperText = stringResource(R.string.settings_field_api_key_helper),
                     visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(
                             icon = if (isKeyVisible) AppIcons.EyeOff else AppIcons.Eye,
-                            contentDescription = if (isKeyVisible) "Hide key" else "Show key",
+                            contentDescription = if (isKeyVisible) stringResource(R.string.settings_desc_hide_key) else stringResource(R.string.settings_desc_show_key),
                             onClick = { isKeyVisible = !isKeyVisible },
                             size = 28.dp
                         )
@@ -441,7 +445,7 @@ fun SettingsScreen(
                 }
 
                 SecondaryButton(
-                    text = if (isTesting) "Testing Connection..." else "Test Connection",
+                    text = if (isTesting) stringResource(R.string.settings_btn_testing_connection) else stringResource(R.string.settings_btn_test_connection),
                     onClick = {
                         isTesting = true
                         errorMessage = null
@@ -459,20 +463,20 @@ fun SettingsScreen(
         }
     }
 
-    // Dialog 3: Manage Configured Models Dialog
-    if (showManageModelsDialog) {
+    // Bottom Sheet 3: Manage Configured Models Sheet
+    if (showManageModelsSheet) {
         var newModelInput by remember { mutableStateOf("") }
         var isDiscovering by remember { mutableStateOf(false) }
         var discoveredModels by remember { mutableStateOf<List<ModelInfo>?>(null) }
         val scope = rememberCoroutineScope()
 
-        DialogContainer(
-            onDismissRequest = { showManageModelsDialog = false },
-            title = "Manage Configured Models",
+        AppBottomSheet(
+            onDismissRequest = { showManageModelsSheet = false },
+            title = stringResource(R.string.settings_manage_models_title),
             confirmButton = {
                 PrimaryButton(
-                    text = "Done",
-                    onClick = { showManageModelsDialog = false }
+                    text = stringResource(R.string.done),
+                    onClick = { showManageModelsSheet = false }
                 )
             }
         ) {
@@ -483,14 +487,14 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
             ) {
                 Text(
-                    text = "Active Models (${configuredModels.size}):",
+                    text = stringResource(R.string.settings_active_models_count, configuredModels.size),
                     style = AppTheme.typography.titleSmall,
                     color = AppTheme.colors.textPrimary
                 )
 
                 if (configuredModels.isEmpty()) {
                     Text(
-                        text = "No models configured yet. Add one below or fetch from server.",
+                        text = stringResource(R.string.settings_no_models_configured),
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textTertiary
                     )
@@ -513,7 +517,7 @@ fun SettingsScreen(
                                 )
                                 IconButton(
                                     icon = AppIcons.Close,
-                                    contentDescription = "Remove model",
+                                    contentDescription = stringResource(R.string.settings_desc_remove_model),
                                     onClick = { onRemoveModel(model.id) },
                                     size = 24.dp
                                 )
@@ -531,12 +535,12 @@ fun SettingsScreen(
                     AppTextField(
                         value = newModelInput,
                         onValueChange = { newModelInput = it },
-                        placeholder = "e.g. gpt-4o, llama3:8b",
+                        placeholder = stringResource(R.string.settings_add_model_placeholder),
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
                     PrimaryButton(
-                        text = "Add",
+                        text = stringResource(R.string.add),
                         onClick = {
                             if (newModelInput.isNotBlank()) {
                                 onAddCustomModel(newModelInput) {
@@ -552,7 +556,7 @@ fun SettingsScreen(
 
                 // Fetch from Server
                 SecondaryButton(
-                    text = if (isDiscovering) "Fetching Models..." else "Fetch from Endpoint",
+                    text = if (isDiscovering) stringResource(R.string.settings_btn_fetching_models) else stringResource(R.string.settings_btn_fetch_from_endpoint),
                     onClick = {
                         isDiscovering = true
                         scope.launch {
@@ -569,13 +573,13 @@ fun SettingsScreen(
                 if (discoveredModels != null) {
                     val models = discoveredModels!!
                     Text(
-                        text = "Discovered on Server (${models.size}):",
+                        text = stringResource(R.string.settings_discovered_on_server_count, models.size),
                         style = AppTheme.typography.labelMedium,
                         color = AppTheme.colors.textSecondary
                     )
                     if (models.isEmpty()) {
                         Text(
-                            text = "No models returned by endpoint.",
+                            text = stringResource(R.string.settings_no_models_returned),
                             style = AppTheme.typography.caption,
                             color = AppTheme.colors.textTertiary
                         )
@@ -604,7 +608,7 @@ fun SettingsScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     StatusBadge(
-                                        text = if (isConfigured) "Added" else "+ Add",
+                                        text = if (isConfigured) stringResource(R.string.settings_status_added) else stringResource(R.string.settings_btn_add_chip),
                                         type = if (isConfigured) StatusType.Success else StatusType.Neutral
                                     )
                                 }

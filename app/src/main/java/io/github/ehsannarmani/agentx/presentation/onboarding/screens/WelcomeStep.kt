@@ -24,8 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.FileTypeIcon
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
@@ -69,7 +71,7 @@ fun WelcomeStep(
 
             // Title & Description
             Text(
-                text = "Connect Your AI Engine",
+                text = stringResource(R.string.onboarding_welcome_title),
                 style = AppTheme.typography.headlineLarge,
                 color = AppTheme.colors.textPrimary,
                 textAlign = TextAlign.Center
@@ -78,7 +80,7 @@ fun WelcomeStep(
             Spacer(modifier = Modifier.height(AppTheme.spacing.sm))
 
             Text(
-                text = "Bring your own models and API endpoints. Connect any OpenAI-compatible provider—such as OpenRouter, Groq, local Ollama, or OpenAI—directly to your development workspace.",
+                text = stringResource(R.string.onboarding_welcome_desc),
                 style = AppTheme.typography.bodyMedium,
                 color = AppTheme.colors.textSecondary,
                 textAlign = TextAlign.Center,
@@ -92,11 +94,11 @@ fun WelcomeStep(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
             ) {
-                StatusBadge(text = "Private Endpoints", type = StatusType.Accent)
+                StatusBadge(text = stringResource(R.string.onboarding_badge_private_endpoints), type = StatusType.Accent)
                 Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                StatusBadge(text = "Keystore Encrypted", type = StatusType.Success)
+                StatusBadge(text = stringResource(R.string.onboarding_badge_keystore_encrypted), type = StatusType.Success)
                 Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                StatusBadge(text = "Auto-Discovery", type = StatusType.Info)
+                StatusBadge(text = stringResource(R.string.onboarding_badge_auto_discovery), type = StatusType.Info)
             }
         }
 
@@ -106,7 +108,7 @@ fun WelcomeStep(
                 .padding(vertical = AppTheme.spacing.md)
         ) {
             PrimaryButton(
-                text = "Get Started",
+                text = stringResource(R.string.onboarding_get_started),
                 onClick = onContinue,
                 fullWidth = true,
                 leadingIcon = AppIcons.Terminal,

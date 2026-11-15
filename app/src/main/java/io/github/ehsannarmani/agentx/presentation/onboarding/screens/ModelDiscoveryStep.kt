@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.SecondaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.TextButton
@@ -64,8 +66,8 @@ fun ModelDiscoveryStep(
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
     ) {
         SectionHeader(
-            title = "Model Discovery",
-            subtitle = "Validate connection and select models for your workspace"
+            title = stringResource(R.string.onboarding_model_discovery_title),
+            subtitle = stringResource(R.string.onboarding_model_discovery_subtitle)
         )
 
         when {
@@ -82,12 +84,12 @@ fun ModelDiscoveryStep(
                     ) {
                         LoadingIndicator(size = 40.dp)
                         Text(
-                            text = "Querying provider endpoint...",
+                            text = stringResource(R.string.onboarding_querying_endpoint),
                             style = AppTheme.typography.titleMedium,
                             color = AppTheme.colors.textPrimary
                         )
                         Text(
-                            text = "Validating API key and discovering models via GET /models",
+                            text = stringResource(R.string.onboarding_validating_api_key),
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.textSecondary
                         )
@@ -97,18 +99,18 @@ fun ModelDiscoveryStep(
 
             validationError != null -> {
                 ErrorState(
-                    title = "Connection Failed",
+                    title = stringResource(R.string.onboarding_connection_failed),
                     message = validationError,
                     onRetry = onRetry,
-                    retryText = "Retry Connection"
+                    retryText = stringResource(R.string.onboarding_retry_connection)
                 )
             }
 
             totalModelsCount == 0 && searchQuery.isBlank() -> {
                 EmptyState(
-                    title = "No Models Discovered",
-                    description = "Connected successfully to the endpoint, but no models were returned by the API.",
-                    actionText = "Refresh Models",
+                    title = stringResource(R.string.onboarding_no_models_title),
+                    description = stringResource(R.string.onboarding_no_models_desc),
+                    actionText = stringResource(R.string.onboarding_refresh_models),
                     onActionClick = onRetry
                 )
             }
@@ -118,7 +120,7 @@ fun ModelDiscoveryStep(
                 SearchTextField(
                     query = searchQuery,
                     onQueryChange = onSearchQueryChange,
-                    placeholder = "Filter models (e.g. gpt, sonnet, llama)..."
+                    placeholder = stringResource(R.string.onboarding_filter_models_placeholder)
                 )
 
                 if (models.isEmpty()) {
@@ -129,9 +131,9 @@ fun ModelDiscoveryStep(
                         contentAlignment = Alignment.Center
                     ) {
                         EmptyState(
-                            title = "No Matching Models",
-                            description = "No models match \"$searchQuery\". Try a different search term or clear the filter.",
-                            actionText = "Clear Search",
+                            title = stringResource(R.string.onboarding_no_matching_models_title),
+                            description = stringResource(R.string.onboarding_no_matching_models_desc, searchQuery),
+                            actionText = stringResource(R.string.onboarding_clear_search),
                             onActionClick = { onSearchQueryChange("") }
                         )
                     }
@@ -143,9 +145,9 @@ fun ModelDiscoveryStep(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val countText = if (searchQuery.isNotBlank() && models.size < totalModelsCount) {
-                            "${selectedModelIds.size} of $totalModelsCount selected (${models.size} shown)"
+                            stringResource(R.string.onboarding_models_selected_shown, selectedModelIds.size, totalModelsCount, models.size)
                         } else {
-                            "${selectedModelIds.size} of $totalModelsCount selected"
+                            stringResource(R.string.onboarding_models_selected, selectedModelIds.size, totalModelsCount)
                         }
                         Text(
                             text = countText,
@@ -154,9 +156,9 @@ fun ModelDiscoveryStep(
                         )
 
                         Row {
-                            TextButton(text = "Select All", onClick = onSelectAll)
+                            TextButton(text = stringResource(R.string.select_all), onClick = onSelectAll)
                             Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
-                            TextButton(text = "Clear", onClick = onDeselectAll)
+                            TextButton(text = stringResource(R.string.clear), onClick = onDeselectAll)
                         }
                     }
 

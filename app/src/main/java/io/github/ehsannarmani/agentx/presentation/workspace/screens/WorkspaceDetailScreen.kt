@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,15 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.OutlinedButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
-import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.SecondaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.TextButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
 import io.github.ehsannarmani.agentx.core.designsystem.components.inputs.AppTextField
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppBottomSheet
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppToolbar
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusBadge
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusType
@@ -91,20 +90,20 @@ fun WorkspaceDetailScreen(
         containerColor = AppTheme.colors.background,
         topBar = {
             AppToolbar(
-                title = workspace?.name ?: "Workspace Details",
+                title = workspace?.name ?: stringResource(R.string.workspace_details_title),
                 navigationIcon = AppIcons.ArrowLeft,
                 onNavigationClick = onNavigateBack,
-                navigationIconContentDescription = "Back",
+                navigationIconContentDescription = stringResource(R.string.back),
                 actions = {
                     if (workspace != null) {
                         IconButton(
                             icon = AppIcons.Terminal,
-                            contentDescription = "Terminal in Workspace",
+                            contentDescription = stringResource(R.string.terminal_in_workspace),
                             onClick = { onOpenTerminal(workspace.id, workspace.guestPath) }
                         )
                         IconButton(
                             icon = AppIcons.Plus,
-                            contentDescription = "New Conversation",
+                            contentDescription = stringResource(R.string.new_conversation),
                             onClick = {
                                 newConversationTitle = ""
                                 showNewConversationDialog = true
@@ -144,19 +143,19 @@ fun WorkspaceDetailScreen(
                                     tint = AppTheme.colors.primary
                                 )
                                 Text(
-                                    text = workspace?.name ?: "Loading...",
+                                    text = workspace?.name ?: stringResource(R.string.loading),
                                     style = AppTheme.typography.titleLarge,
                                     color = AppTheme.colors.textPrimary
                                 )
                             }
                             StatusBadge(
-                                text = "${state.conversations.size} Conversations",
+                                text = stringResource(R.string.conversations_count_badge, state.conversations.size),
                                 type = StatusType.Neutral
                             )
                         }
 
                         Text(
-                            text = workspace?.hostPath ?: "Unknown",
+                            text = workspace?.hostPath ?: "",
                             style = AppTheme.typography.filePath,
                             color = AppTheme.colors.textSecondary
                         )
@@ -166,7 +165,7 @@ fun WorkspaceDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
                         ) {
                             PrimaryButton(
-                                text = "New AI Conversation",
+                                text = stringResource(R.string.new_ai_conversation),
                                 onClick = {
                                     newConversationTitle = ""
                                     showNewConversationDialog = true
@@ -175,7 +174,7 @@ fun WorkspaceDetailScreen(
                                 leadingIcon = AppIcons.Plus
                             )
                             OutlinedButton(
-                                text = "Terminal",
+                                text = stringResource(R.string.terminal_button),
                                 onClick = {
                                     if (workspace != null) {
                                         onOpenTerminal(workspace.id, workspace.guestPath)
@@ -191,8 +190,8 @@ fun WorkspaceDetailScreen(
             // Conversations Section Header
             item(key = "conversations_header") {
                 SectionHeader(
-                    title = "Independent Conversations",
-                    subtitle = "Each conversation maintains its own message timeline and working directory."
+                    title = stringResource(R.string.conversations_section_title),
+                    subtitle = stringResource(R.string.conversations_section_subtitle)
                 )
             }
 
@@ -214,17 +213,17 @@ fun WorkspaceDetailScreen(
                                 modifier = Modifier.height(48.dp)
                             )
                             Text(
-                                text = "No Active Conversations",
+                                text = stringResource(R.string.no_active_conversations_title),
                                 style = AppTheme.typography.titleMedium,
                                 color = AppTheme.colors.textPrimary
                             )
                             Text(
-                                text = "Start your first coding conversation in this workspace.",
+                                text = stringResource(R.string.no_active_conversations_desc),
                                 style = AppTheme.typography.bodySmall,
                                 color = AppTheme.colors.textSecondary
                             )
                             PrimaryButton(
-                                text = "Start Conversation",
+                                text = stringResource(R.string.start_conversation),
                                 onClick = {
                                     if (workspace != null) {
                                         onIntent(WorkspaceIntent.CreateConversation(workspace.id))
@@ -256,62 +255,45 @@ fun WorkspaceDetailScreen(
         }
     }
 
-    // New Conversation Dialog
+    // New Conversation Bottom Sheet
     if (showNewConversationDialog && workspace != null) {
-        BasicAlertDialog(
-            onDismissRequest = { showNewConversationDialog = false }
-        ) {
-            Surface(
-                shape = AppTheme.shapes.large,
-                color = AppTheme.colors.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.border)
-            ) {
-                Column(
-                    modifier = Modifier.padding(AppTheme.spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
-                ) {
-                    Text(
-                        text = "New Conversation",
-                        style = AppTheme.typography.titleLarge,
-                        color = AppTheme.colors.textPrimary
-                    )
-                    Text(
-                        text = "Start a new conversation thread in workspace '${workspace.name}'.",
-                        style = AppTheme.typography.bodySmall,
-                        color = AppTheme.colors.textSecondary
-                    )
-
-                    AppTextField(
-                        value = newConversationTitle,
-                        onValueChange = { newConversationTitle = it },
-                        label = "Conversation Title",
-                        placeholder = "e.g. Build REST API feature"
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            text = "Cancel",
-                            onClick = { showNewConversationDialog = false }
-                        )
-                        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                        PrimaryButton(
-                            text = "Start",
-                            onClick = {
-                                showNewConversationDialog = false
-                                onIntent(
-                                    WorkspaceIntent.CreateConversation(
-                                        workspaceId = workspace.id,
-                                        title = newConversationTitle.takeIf { it.isNotBlank() }
-                                    )
-                                )
-                            }
+        AppBottomSheet(
+            onDismissRequest = { showNewConversationDialog = false },
+            title = stringResource(R.string.new_conversation),
+            dismissButton = {
+                TextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showNewConversationDialog = false }
+                )
+            },
+            confirmButton = {
+                PrimaryButton(
+                    text = stringResource(R.string.start),
+                    onClick = {
+                        showNewConversationDialog = false
+                        onIntent(
+                            WorkspaceIntent.CreateConversation(
+                                workspaceId = workspace.id,
+                                title = newConversationTitle.takeIf { it.isNotBlank() }
+                            )
                         )
                     }
-                }
+                )
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
+                Text(
+                    text = stringResource(R.string.new_conversation_desc, workspace.name),
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.textSecondary
+                )
+
+                AppTextField(
+                    value = newConversationTitle,
+                    onValueChange = { newConversationTitle = it },
+                    label = stringResource(R.string.conversation_title_label),
+                    placeholder = stringResource(R.string.conversation_title_placeholder)
+                )
             }
         }
     }
@@ -357,7 +339,7 @@ fun ConversationItemCard(
                     StatusBadge(text = session.status, type = statusType)
                     IconButton(
                         icon = AppIcons.Trash,
-                        contentDescription = "Delete Conversation",
+                        contentDescription = stringResource(R.string.delete_conversation),
                         onClick = onDelete
                     )
                 }
@@ -373,7 +355,7 @@ fun ConversationItemCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Working Dir:",
+                        text = stringResource(R.string.working_dir_label),
                         style = AppTheme.typography.caption,
                         color = AppTheme.colors.textTertiary
                     )
@@ -387,47 +369,5 @@ fun ConversationItemCard(
                 )
             }
         }
-    }
-}
-
-@ThemePreviews
-@Composable
-fun WorkspaceDetailScreenPreview() {
-    AppTheme {
-        WorkspaceDetailScreen(
-            workspaceId = "ws_1",
-            state = WorkspaceUiState(
-                selectedWorkspaceDetail = Workspace(
-                    id = "ws_1",
-                    name = "ai-development-agent",
-                    hostPath = "/storage/emulated/0/Projects/ai-development-agent",
-                    guestPath = "/workspace"
-                ),
-                conversations = listOf(
-                    AgentSessionEntity(
-                        id = "sess_1",
-                        workspaceId = "ws_1",
-                        providerId = "openai",
-                        modelId = "gpt-4o",
-                        title = "Implement Workspace Management",
-                        status = "COMPLETED",
-                        currentWorkingDirectory = "/workspace"
-                    ),
-                    AgentSessionEntity(
-                        id = "sess_2",
-                        workspaceId = "ws_1",
-                        providerId = "openai",
-                        modelId = "gpt-4o",
-                        title = "Fix PRoot bind mounts",
-                        status = "RUNNING",
-                        currentWorkingDirectory = "/workspace/src"
-                    )
-                )
-            ),
-            onIntent = {},
-            onNavigateBack = {},
-            onOpenConversation = { _, _ -> },
-            onOpenTerminal = { _, _ -> }
-        )
     }
 }

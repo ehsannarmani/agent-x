@@ -46,8 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.agent.context.ContextUsageSnapshot
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
@@ -150,24 +152,24 @@ fun AgentScreen(
                 title = state.sessionTitle,
                 navigationIcon = AppIcons.ArrowLeft,
                 onNavigationClick = onNavigateBack,
-                navigationIconContentDescription = "Back",
+                navigationIconContentDescription = stringResource(R.string.back),
                 actions = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             icon = AppIcons.Terminal,
-                            contentDescription = "Terminal in Workspace",
+                            contentDescription = stringResource(R.string.terminal_in_workspace),
                             onClick = { onOpenTerminal(state.workspaceId, state.workingDirectory) }
                         )
                         IconButton(
                             icon = AppIcons.Plus,
-                            contentDescription = "New Session",
+                            contentDescription = stringResource(R.string.new_conversation),
                             onClick = { onIntent(AgentIntent.CreateNewSession) }
                         )
                         if (state.workspaceConversations.size > 1) {
                             Box {
                                 IconButton(
                                     icon = AppIcons.More,
-                                    contentDescription = "Conversations",
+                                    contentDescription = stringResource(R.string.conversations_section_title),
                                     onClick = { showConversationsMenu = true }
                                 )
                                 DropdownMenu(
@@ -314,12 +316,12 @@ fun AgentScreen(
                                 tint = AppTheme.colors.accentCyan
                             )
                             Text(
-                                text = "Autonomous AI Developer Agent",
+                                text = stringResource(R.string.agent_autonomous_title),
                                 style = AppTheme.typography.titleMedium,
                                 color = AppTheme.colors.textPrimary
                             )
                             Text(
-                                text = "Give the agent a coding task. It can write code, run shell commands in PRoot Debian, test outputs, and fix bugs autonomously.",
+                                text = stringResource(R.string.agent_autonomous_desc),
                                 style = AppTheme.typography.bodyMedium,
                                 color = AppTheme.colors.textSecondary,
                                 modifier = Modifier.padding(horizontal = AppTheme.spacing.md)

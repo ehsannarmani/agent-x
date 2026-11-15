@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.TextButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
@@ -49,18 +51,18 @@ fun AgentStatusCard(
     }
 
     val stateLabel = when (agentState) {
-        AgentState.IDLE -> "Agent Ready"
-        AgentState.PREPARING_REQUEST -> "Preparing Prompt & Context..."
-        AgentState.WAITING_FOR_MODEL -> "Waiting for Model Response..."
-        AgentState.STREAMING_RESPONSE -> "Streaming Assistant Response..."
-        AgentState.TOOL_CALL_PENDING -> "Validating Tool Execution..."
-        AgentState.WAITING_FOR_APPROVAL -> "Awaiting Security Approval..."
-        AgentState.EXECUTING_TOOL -> "Executing Tool in PRoot Linux..."
-        AgentState.PROCESSING_TOOL_RESULT -> "Processing Execution Output..."
-        AgentState.COMPACTING_CONTEXT -> "Compacting Conversation Context..."
-        AgentState.COMPLETED -> "Task Completed"
-        AgentState.INTERRUPTED -> "Execution Interrupted"
-        AgentState.FAILED -> "Execution Failed"
+        AgentState.IDLE -> stringResource(R.string.agent_state_ready)
+        AgentState.PREPARING_REQUEST -> stringResource(R.string.agent_state_preparing)
+        AgentState.WAITING_FOR_MODEL -> stringResource(R.string.agent_state_waiting_model)
+        AgentState.STREAMING_RESPONSE -> stringResource(R.string.agent_state_streaming)
+        AgentState.TOOL_CALL_PENDING -> stringResource(R.string.agent_state_tool_pending)
+        AgentState.WAITING_FOR_APPROVAL -> stringResource(R.string.agent_state_waiting_approval)
+        AgentState.EXECUTING_TOOL -> stringResource(R.string.agent_state_executing_tool)
+        AgentState.PROCESSING_TOOL_RESULT -> stringResource(R.string.agent_state_processing_result)
+        AgentState.COMPACTING_CONTEXT -> stringResource(R.string.agent_state_compacting)
+        AgentState.COMPLETED -> stringResource(R.string.agent_state_completed)
+        AgentState.INTERRUPTED -> stringResource(R.string.agent_state_interrupted)
+        AgentState.FAILED -> stringResource(R.string.agent_state_failed)
     }
 
     val isRunning = agentState != AgentState.IDLE &&
@@ -113,7 +115,7 @@ fun AgentStatusCard(
             ) {
                 if (isRunning) {
                     TextButton(
-                        text = "Stop",
+                        text = stringResource(R.string.stop),
                         onClick = onStopClick,
                         leadingIcon = AppIcons.Close,
                         modifier = Modifier.padding(0.dp)

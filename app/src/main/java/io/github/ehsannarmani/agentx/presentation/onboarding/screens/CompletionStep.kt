@@ -23,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusBadge
@@ -76,12 +78,12 @@ fun CompletionStep(
 
                 Column {
                     Text(
-                        text = "Setup Complete",
+                        text = stringResource(R.string.onboarding_setup_complete_title),
                         style = AppTheme.typography.titleLarge,
                         color = AppTheme.colors.textPrimary
                     )
                     Text(
-                        text = "Your AI engine configuration is verified and ready",
+                        text = stringResource(R.string.onboarding_setup_complete_desc),
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textSecondary
                     )
@@ -92,8 +94,8 @@ fun CompletionStep(
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
                     SectionHeader(
-                        title = "Configuration Summary",
-                        subtitle = "Hardware-encrypted in Android Keystore"
+                        title = stringResource(R.string.onboarding_config_summary),
+                        subtitle = stringResource(R.string.onboarding_hardware_encrypted)
                     )
 
                     AppDivider()
@@ -105,7 +107,7 @@ fun CompletionStep(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Provider",
+                            text = stringResource(R.string.onboarding_provider_label),
                             style = AppTheme.typography.bodyMedium,
                             color = AppTheme.colors.textSecondary
                         )
@@ -119,7 +121,7 @@ fun CompletionStep(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Base Endpoint",
+                            text = stringResource(R.string.onboarding_base_endpoint_label),
                             style = AppTheme.typography.bodyMedium,
                             color = AppTheme.colors.textSecondary
                         )
@@ -137,12 +139,12 @@ fun CompletionStep(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Configured Models",
+                            text = stringResource(R.string.settings_manage_models),
                             style = AppTheme.typography.bodyMedium,
                             color = AppTheme.colors.textSecondary
                         )
                         StatusBadge(
-                            text = "${selectedModelIds.size} models active",
+                            text = stringResource(R.string.onboarding_models_active, selectedModelIds.size),
                             type = StatusType.Success
                         )
                     }
@@ -151,7 +153,7 @@ fun CompletionStep(
 
                     // Models list
                     Text(
-                        text = "SELECTED INFERENCE MODELS",
+                        text = stringResource(R.string.onboarding_selected_inference_models),
                         style = AppTheme.typography.overline,
                         color = AppTheme.colors.textTertiary
                     )
@@ -175,7 +177,7 @@ fun CompletionStep(
                 .padding(vertical = AppTheme.spacing.md)
         ) {
             PrimaryButton(
-                text = "Enter Workspace",
+                text = stringResource(R.string.onboarding_enter_workspace),
                 onClick = onComplete,
                 isLoading = isSaving,
                 fullWidth = true,

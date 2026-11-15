@@ -20,11 +20,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
 import io.github.ehsannarmani.agentx.core.designsystem.components.inputs.AppTextField
@@ -57,8 +59,8 @@ fun ProviderConfigStep(
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
     ) {
         SectionHeader(
-            title = "Provider Configuration",
-            subtitle = "Set up your custom OpenAI-compatible API credentials"
+            title = stringResource(R.string.onboarding_provider_config_title),
+            subtitle = stringResource(R.string.onboarding_provider_config_subtitle)
         )
 
         // Informational Note Card
@@ -80,7 +82,7 @@ fun ProviderConfigStep(
                 )
                 Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                 Text(
-                    text = "Compatible with official OpenAI, OpenRouter, Groq, Ollama, vLLM, and LM Studio endpoints that implement the /models specification.",
+                    text = stringResource(R.string.onboarding_provider_compat_note),
                     style = AppTheme.typography.bodySmall,
                     color = AppTheme.colors.textSecondary
                 )
@@ -91,10 +93,10 @@ fun ProviderConfigStep(
         AppTextField(
             value = providerName,
             onValueChange = onProviderNameChange,
-            label = "Provider Display Name",
-            placeholder = "e.g. OpenRouter / Custom Ollama",
+            label = stringResource(R.string.onboarding_provider_name_label),
+            placeholder = stringResource(R.string.onboarding_provider_name_placeholder),
             errorMessage = nameError,
-            helperText = "A memorable name to identify this provider",
+            helperText = stringResource(R.string.onboarding_provider_name_helper),
             leadingIcon = AppIcons.Settings,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Text,
@@ -106,10 +108,10 @@ fun ProviderConfigStep(
         AppTextField(
             value = baseUrl,
             onValueChange = onBaseUrlChange,
-            label = "API Base URL",
-            placeholder = "https://api.openai.com/v1",
+            label = stringResource(R.string.onboarding_base_url_label),
+            placeholder = stringResource(R.string.settings_field_base_url_placeholder),
             errorMessage = baseUrlError,
-            helperText = "Endpoint root where /models is hosted. Must start with http:// or https://",
+            helperText = stringResource(R.string.onboarding_base_url_helper),
             leadingIcon = AppIcons.Command,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Uri,
@@ -121,16 +123,16 @@ fun ProviderConfigStep(
         AppTextField(
             value = apiKey,
             onValueChange = onApiKeyChange,
-            label = "API Key (Optional)",
-            placeholder = "sk-... (leave empty if not required)",
+            label = stringResource(R.string.settings_field_api_key_optional),
+            placeholder = stringResource(R.string.settings_field_api_key_placeholder),
             errorMessage = apiKeyError,
-            helperText = "Optional for local servers or proxies that do not require authentication.",
+            helperText = stringResource(R.string.settings_field_api_key_helper),
             leadingIcon = AppIcons.Code,
             visualTransformation = if (isApiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton(
                     icon = if (isApiKeyVisible) AppIcons.EyeOff else AppIcons.Eye,
-                    contentDescription = if (isApiKeyVisible) "Hide API key" else "Show API key",
+                    contentDescription = if (isApiKeyVisible) stringResource(R.string.settings_desc_hide_key) else stringResource(R.string.settings_desc_show_key),
                     onClick = onToggleApiKeyVisibility,
                     size = 28.dp,
                     iconSize = AppTheme.dimensions.iconSm
@@ -146,7 +148,7 @@ fun ProviderConfigStep(
         AppCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "DISCOVERY TARGET",
+                    text = stringResource(R.string.onboarding_discovery_target),
                     style = AppTheme.typography.overline,
                     color = AppTheme.colors.accentCyan
                 )

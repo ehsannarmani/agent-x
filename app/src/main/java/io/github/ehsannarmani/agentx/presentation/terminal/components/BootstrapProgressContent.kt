@@ -12,7 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.LoadingIndicator
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.ProgressIndicator
@@ -36,7 +38,7 @@ fun BootstrapProgressContent(
                     LoadingIndicator(size = 20.dp)
                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                     Text(
-                        text = "Checking device architecture compatibility...",
+                        text = stringResource(R.string.bootstrap_checking_compatibility),
                         style = AppTheme.typography.bodyMedium,
                         color = AppTheme.colors.textPrimary
                     )
@@ -46,7 +48,7 @@ fun BootstrapProgressContent(
             is BootstrapState.Downloading -> {
                 Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
                     Text(
-                        text = "Downloading ${state.artifactName}",
+                        text = stringResource(R.string.bootstrap_downloading, state.artifactName),
                         style = AppTheme.typography.titleSmall,
                         color = AppTheme.colors.textPrimary
                     )
@@ -93,7 +95,7 @@ fun BootstrapProgressContent(
                     LoadingIndicator(size = 20.dp)
                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                     Text(
-                        text = "Verifying cryptographic SHA-256 checksum for ${state.artifactName}...",
+                        text = stringResource(R.string.bootstrap_verifying_checksum, state.artifactName),
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textPrimary
                     )
@@ -103,7 +105,7 @@ fun BootstrapProgressContent(
             is BootstrapState.Extracting -> {
                 Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
                     Text(
-                        text = "Extracting Linux Filesystem",
+                        text = stringResource(R.string.bootstrap_extracting_title),
                         style = AppTheme.typography.titleSmall,
                         color = AppTheme.colors.textPrimary
                     )
@@ -114,7 +116,7 @@ fun BootstrapProgressContent(
                     )
 
                     Text(
-                        text = "Unpacking: ${state.currentEntry.takeLast(45)}",
+                        text = stringResource(R.string.bootstrap_unpacking, state.currentEntry.takeLast(45)),
                         style = AppTheme.typography.labelSmall,
                         color = AppTheme.colors.textSecondary,
                         maxLines = 1
@@ -139,7 +141,7 @@ fun BootstrapProgressContent(
                     LoadingIndicator(size = 20.dp)
                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                     Text(
-                        text = "Validating runtime binaries and shell environment...",
+                        text = stringResource(R.string.bootstrap_verifying_runtime),
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textPrimary
                     )
@@ -156,7 +158,7 @@ fun BootstrapProgressContent(
                     )
                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                     Text(
-                        text = "Linux userspace successfully installed!",
+                        text = stringResource(R.string.bootstrap_completed),
                         style = AppTheme.typography.bodyMedium,
                         color = AppTheme.colors.textPrimary
                     )
@@ -165,7 +167,7 @@ fun BootstrapProgressContent(
 
             is BootstrapState.Failed -> {
                 Text(
-                    text = "Installation failed: ${state.message}",
+                    text = stringResource(R.string.bootstrap_failed, state.message),
                     style = AppTheme.typography.bodySmall,
                     color = AppTheme.colors.error
                 )
@@ -176,7 +178,7 @@ fun BootstrapProgressContent(
                     LoadingIndicator(size = 20.dp)
                     Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
                     Text(
-                        text = "Preparing Linux environment...",
+                        text = stringResource(R.string.bootstrap_preparing),
                         style = AppTheme.typography.bodyMedium,
                         color = AppTheme.colors.textPrimary
                     )
@@ -186,7 +188,7 @@ fun BootstrapProgressContent(
 
         if (onCancel != null && state !is BootstrapState.Completed && state !is BootstrapState.Failed && state !is BootstrapState.Idle) {
             DestructiveButton(
-                text = "Cancel Installation",
+                text = stringResource(R.string.bootstrap_cancel_installation),
                 onClick = onCancel,
                 fullWidth = true
             )

@@ -38,10 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.ehsannarmani.agentx.R
 import com.termux.terminal.TerminalSession as TermuxTerminalSession
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
@@ -200,24 +202,24 @@ fun TerminalScreen(
         containerColor = TerminalBgColor,
         topBar = {
             AppToolbar(
-                title = "Linux Terminal",
+                title = stringResource(R.string.terminal_title),
                 navigationIcon = AppIcons.ArrowLeft,
-                navigationIconContentDescription = "Back",
+                navigationIconContentDescription = stringResource(R.string.back),
                 onNavigationClick = onNavigateBack,
                 actions = {
                     StatusBadge(
-                        text = if (state.isSessionRunning) "Active" else "Exited",
+                        text = if (state.isSessionRunning) stringResource(R.string.terminal_session_active) else stringResource(R.string.terminal_session_exited),
                         type = if (state.isSessionRunning) StatusType.Success else StatusType.Warning
                     )
                     Spacer(modifier = Modifier.width(AppTheme.spacing.xs))
                     IconButton(
                         icon = AppIcons.Trash,
-                        contentDescription = "Clear Terminal",
+                        contentDescription = stringResource(R.string.terminal_clear),
                         onClick = { onIntent(TerminalIntent.ClearTerminal) }
                     )
                     IconButton(
                         icon = AppIcons.Refresh,
-                        contentDescription = "Restart Shell",
+                        contentDescription = stringResource(R.string.terminal_restart_shell),
                         onClick = { onIntent(TerminalIntent.LaunchTerminalSession) }
                     )
                 }

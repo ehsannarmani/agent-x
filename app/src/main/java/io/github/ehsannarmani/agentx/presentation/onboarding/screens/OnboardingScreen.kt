@@ -31,7 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.OutlinedButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.SecondaryButton
@@ -73,13 +75,13 @@ fun OnboardingScreen(
                     .background(AppTheme.colors.background)
             ) {
                 AppToolbar(
-                    title = "Setup Wizard",
+                    title = stringResource(R.string.onboarding_setup_wizard),
                     navigationIcon = if (state.currentStep != OnboardingStep.WELCOME) AppIcons.ArrowLeft else null,
-                    navigationIconContentDescription = "Back",
+                    navigationIconContentDescription = stringResource(R.string.back),
                     onNavigationClick = { onIntent(OnboardingIntent.PreviousStep) },
                     actions = {
                         Text(
-                            text = "Step ${state.currentStep.stepIndex} of ${state.currentStep.totalSteps}",
+                            text = stringResource(R.string.onboarding_step_progress, state.currentStep.stepIndex, state.currentStep.totalSteps),
                             style = AppTheme.typography.labelMedium,
                             color = AppTheme.colors.textSecondary,
                             modifier = Modifier.padding(end = AppTheme.spacing.md)
@@ -209,12 +211,12 @@ private fun LinuxSetupStep(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             Text(
-                text = "Linux Environment",
+                text = stringResource(R.string.onboarding_linux_setup_title),
                 style = AppTheme.typography.headlineMedium,
                 color = AppTheme.colors.textPrimary
             )
             Text(
-                text = "Configure the local Debian GNU/Linux userspace. The AI agent executes shell tools, compilers, and development scripts inside this environment.",
+                text = stringResource(R.string.onboarding_linux_setup_desc),
                 style = AppTheme.typography.bodyMedium,
                 color = AppTheme.colors.textSecondary
             )
@@ -242,25 +244,25 @@ private fun LinuxSetupStep(
                                 tint = AppTheme.colors.warning
                             )
                             Text(
-                                text = "Storage Access",
+                                text = stringResource(R.string.onboarding_storage_access_title),
                                 style = AppTheme.typography.titleMedium,
                                 color = AppTheme.colors.textPrimary
                             )
                         }
                         StatusBadge(
-                            text = "Action Required",
+                            text = stringResource(R.string.onboarding_action_required),
                             type = StatusType.Warning
                         )
                     }
 
                     Text(
-                        text = "All Files Access is required to bind project directories into PRoot without copying files.",
+                        text = stringResource(R.string.onboarding_storage_access_needed),
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.textSecondary
                     )
 
                     PrimaryButton(
-                        text = "Authorize Storage Access",
+                        text = stringResource(R.string.settings_authorize_storage_button),
                         onClick = { onIntent(OnboardingIntent.RequestStoragePermission) },
                         leadingIcon = AppIcons.Check,
                         fullWidth = true
@@ -293,17 +295,17 @@ private fun LinuxSetupStep(
                             tint = AppTheme.colors.primary
                         )
                         Text(
-                            text = "Debian 12 Userspace",
+                            text = stringResource(R.string.onboarding_debian_userspace),
                             style = AppTheme.typography.titleMedium,
                             color = AppTheme.colors.textPrimary
                         )
                     }
 
                     val (badgeText, badgeType) = when (val rState = state.linuxRuntimeState) {
-                        is RuntimeState.Ready -> "Ready" to StatusType.Success
-                        is RuntimeState.Bootstrapping -> "Installing" to StatusType.Accent
-                        is RuntimeState.Error -> "Error" to StatusType.Error
-                        else -> "Not Installed" to StatusType.Neutral
+                        is RuntimeState.Ready -> stringResource(R.string.ready) to StatusType.Success
+                        is RuntimeState.Bootstrapping -> stringResource(R.string.settings_status_installing) to StatusType.Accent
+                        is RuntimeState.Error -> stringResource(R.string.error) to StatusType.Error
+                        else -> stringResource(R.string.settings_status_not_installed) to StatusType.Neutral
                     }
                     StatusBadge(text = badgeText, type = badgeType)
                 }
@@ -311,7 +313,7 @@ private fun LinuxSetupStep(
                 when (val rState = state.linuxRuntimeState) {
                     is RuntimeState.Ready -> {
                         Text(
-                            text = "Debian Linux (Bookworm) userspace is installed and verified. PRoot binaries and standard utilities are operational.",
+                            text = stringResource(R.string.onboarding_debian_ready_desc),
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.textSecondary
                         )
@@ -319,7 +321,7 @@ private fun LinuxSetupStep(
                             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "Distribution:", style = AppTheme.typography.caption, color = AppTheme.colors.textTertiary)
+                            Text(text = stringResource(R.string.onboarding_distribution_label), style = AppTheme.typography.caption, color = AppTheme.colors.textTertiary)
                             InlineCode(code = rState.profile.distribution.name)
                         }
                     }
@@ -333,12 +335,12 @@ private fun LinuxSetupStep(
 
                     is RuntimeState.Error -> {
                         Text(
-                            text = "Installation failed: ${rState.message}",
+                            text = stringResource(R.string.bootstrap_failed, rState.message),
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.error
                         )
                         PrimaryButton(
-                            text = "Retry Installation",
+                            text = stringResource(R.string.retry),
                             onClick = { onIntent(OnboardingIntent.StartLinuxInstallation(force = true)) },
                             leadingIcon = AppIcons.Refresh,
                             fullWidth = true
@@ -347,12 +349,12 @@ private fun LinuxSetupStep(
 
                     else -> {
                         Text(
-                            text = "Download the self-contained Debian GNU/Linux userspace (~80MB). Includes package manager (apt) and bash shell.",
+                            text = stringResource(R.string.onboarding_download_linux_desc),
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.textSecondary
                         )
                         PrimaryButton(
-                            text = "Download & Setup Linux Userspace",
+                            text = stringResource(R.string.onboarding_download_linux_btn),
                             onClick = { onIntent(OnboardingIntent.StartLinuxInstallation(force = false)) },
                             leadingIcon = AppIcons.Terminal,
                             fullWidth = true
@@ -390,7 +392,7 @@ private fun OnboardingBottomNav(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(
-                text = "Back",
+                text = stringResource(R.string.back),
                 onClick = onBack,
                 leadingIcon = AppIcons.ArrowLeft
             )
@@ -398,10 +400,10 @@ private fun OnboardingBottomNav(
             Spacer(modifier = Modifier.width(AppTheme.spacing.md))
 
             val continueText = when (step) {
-                OnboardingStep.PROVIDER_CONFIG -> "Connect & Discover"
-                OnboardingStep.MODEL_DISCOVERY -> "Continue"
-                OnboardingStep.LINUX_SETUP -> if (isLinuxReady) "Continue" else "Skip / Continue"
-                else -> "Continue"
+                OnboardingStep.PROVIDER_CONFIG -> stringResource(R.string.onboarding_connect_and_discover)
+                OnboardingStep.MODEL_DISCOVERY -> stringResource(R.string.continue_button)
+                OnboardingStep.LINUX_SETUP -> if (isLinuxReady) stringResource(R.string.continue_button) else stringResource(R.string.onboarding_skip_continue)
+                else -> stringResource(R.string.continue_button)
             }
 
             PrimaryButton(
