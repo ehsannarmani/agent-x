@@ -11,6 +11,7 @@ enum class ToolCardState {
     RUNNING,
     SUCCESS,
     FAILED,
+    STOPPED,
     APPROVAL_REQUIRED
 }
 
@@ -101,6 +102,7 @@ data class AgentUiState(
     val modelId: String = "gpt-4o",
     val availableModels: List<String> = emptyList(),
     val agentState: AgentState = AgentState.IDLE,
+    val activeToolName: String? = null,
     val currentIteration: Int = 0,
     val maxIterations: Int? = null,
     val timelineItems: List<TimelineItem> = emptyList(),
@@ -123,6 +125,7 @@ sealed interface AgentIntent {
     data class InputChanged(val text: String) : AgentIntent
     data class SendMessage(val prompt: String) : AgentIntent
     data object StopExecution : AgentIntent
+    data class StopCommand(val callId: String) : AgentIntent
     data class ApproveTool(val callId: String) : AgentIntent
     data class RejectTool(val callId: String, val reason: String? = null) : AgentIntent
     data class ToggleItemExpanded(val itemId: String) : AgentIntent

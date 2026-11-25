@@ -236,6 +236,10 @@ class AgentViewModel(
                 agentEngine.interrupt("Interrupted by user")
             }
 
+            is AgentIntent.StopCommand -> {
+                agentEngine.stopToolExecution(intent.callId)
+            }
+
             is AgentIntent.ApproveTool -> {
                 agentEngine.approvePendingAction(intent.callId)
                 updateState { copy(activeApproval = null) }
@@ -486,22 +490,23 @@ class AgentViewModel(
     private fun handleAgentEngineEvent(event: AgentEvent) {
         when (event) {
             is AgentEvent.ModelRequestStarted -> {
-                updateState { copy(currentIteration = event.turnIndex) }
+                updateState { copy(currentIteration = event.turnIndex, activeToolName = null) }
             }
 
             is AgentEvent.ModelResponseDelta -> {
-                // Handled via activeStreamingText StateFlow for smooth rendering
-                if (currentState.isAutoScrollEnabled) {
-                    sendEffect(AgentEffect.ScrollToBottom)
-                }
+                // Handled via activeStreamingText StateFlow; reverseLayout anchors at bottom automatically
             }
 
             is AgentEvent.ToolCallReceived -> {
                 addToolCallActivity(event.toolCallId, event.toolName, event.arguments)
-                sendEffect(AgentEffect.ScrollToBottom)
+            }
+
+            is AgentEvent.ToolApprovalRequired -> {
+                updateToolCardState(event.toolCallId, ToolCardState.APPROVAL_REQUIRED)
             }
 
             is AgentEvent.ToolExecutionStarted -> {
+                updateState { copy(activeToolName = event.toolName) }
                 updateToolCardState(event.toolCallId, ToolCardState.RUNNING)
             }
 
@@ -510,8 +515,8 @@ class AgentViewModel(
             }
 
             is AgentEvent.ToolExecutionCompleted -> {
+                updateState { copy(activeToolName = null) }
                 completeToolCardActivity(event)
-                sendEffect(AgentEffect.ScrollToBottom)
             }
 
             is AgentEvent.ContextCompactionStarted -> {
@@ -526,27 +531,27 @@ class AgentViewModel(
                     tokensAfter = event.tokenReduction
                 )
                 updateState { copy(timelineItems = timelineItems + notice) }
-                sendEffect(AgentEffect.ScrollToBottom)
             }
 
             is AgentEvent.AgentCompleted -> {
                 finalizeCurrentAssistantMessage(event.finalResponse)
-                sendEffect(AgentEffect.ScrollToBottom)
+                updateState { copy(activeToolName = null) }
             }
 
             is AgentEvent.AgentInterrupted -> {
                 finalizeCurrentAssistantMessage()
+                finalizeActiveToolsOnStop(ToolCardState.STOPPED)
                 val notice = TimelineItem.SystemNotice(
                     id = UUID.randomUUID().toString(),
                     message = event.reason,
                     isError = false
                 )
-                updateState { copy(timelineItems = timelineItems + notice) }
-                sendEffect(AgentEffect.ScrollToBottom)
+                updateState { copy(timelineItems = timelineItems + notice, activeToolName = null) }
             }
 
             is AgentEvent.AgentFailed -> {
                 finalizeCurrentAssistantMessage()
+                finalizeActiveToolsOnStop(ToolCardState.FAILED)
                 val notice = TimelineItem.SystemNotice(
                     id = UUID.randomUUID().toString(),
                     message = event.errorMessage,
@@ -555,10 +560,10 @@ class AgentViewModel(
                 updateState {
                     copy(
                         timelineItems = timelineItems + notice,
-                        error = event.errorMessage
+                        error = event.errorMessage,
+                        activeToolName = null
                     )
                 }
-                sendEffect(AgentEffect.ScrollToBottom)
             }
 
             else -> Unit
@@ -578,7 +583,7 @@ class AgentViewModel(
                     callId = callId,
                     command = cmd,
                     state = ToolCardState.RUNNING,
-                    isExpanded = true
+                    isExpanded = false
                 )
             }
             "read_file" -> {
@@ -593,11 +598,13 @@ class AgentViewModel(
             }
             "write_file" -> {
                 val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: ""
+                val content = jsonObject?.get("content")?.jsonPrimitive?.content
                 TimelineItem.FileActivity(
                     id = "call_$callId",
                     callId = callId,
                     operation = FileOperationType.WRITE,
                     path = path,
+                    previewContent = content?.take(2000),
                     state = ToolCardState.RUNNING
                 )
             }
@@ -613,11 +620,13 @@ class AgentViewModel(
             }
             "search_files" -> {
                 val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: "/"
+                val query = jsonObject?.get("query")?.jsonPrimitive?.content
                 TimelineItem.FileActivity(
                     id = "call_$callId",
                     callId = callId,
                     operation = FileOperationType.SEARCH,
                     path = path,
+                    details = query?.let { "\"$it\"" }.orEmpty(),
                     state = ToolCardState.RUNNING
                 )
             }
@@ -636,34 +645,78 @@ class AgentViewModel(
     }
 
     private fun completeToolCardActivity(event: AgentEvent.ToolExecutionCompleted) {
+        val wasStopped = !event.success && (
+            event.exitCode == 130 ||
+                event.output.contains("[Command stopped by user]") ||
+                event.output.contains("Tool execution was interrupted")
+            )
+        val resolvedState = when {
+            event.success -> ToolCardState.SUCCESS
+            wasStopped -> ToolCardState.STOPPED
+            else -> ToolCardState.FAILED
+        }
+
         updateState {
             val updated = timelineItems.map { item ->
                 when {
                     item is TimelineItem.CommandActivity && item.callId == event.toolCallId -> {
                         item.copy(
-                            state = if (event.success) ToolCardState.SUCCESS else ToolCardState.FAILED,
-                            stdout = if (event.exitCode == 0 || event.success) event.output else "",
-                            stderr = if (event.exitCode != 0 && !event.success) event.output else "",
+                            state = resolvedState,
+                            stdout = if (event.exitCode == 0 || event.success || wasStopped) event.output else item.stdout,
+                            stderr = if (!event.success && !wasStopped && event.exitCode != 0) event.output else item.stderr,
                             exitCode = event.exitCode,
                             durationMs = event.durationMs
                         )
                     }
                     item is TimelineItem.FileActivity && item.callId == event.toolCallId -> {
+                        val keptPreview = if (item.operation == FileOperationType.WRITE && !item.previewContent.isNullOrBlank()) {
+                            item.previewContent
+                        } else {
+                            event.output
+                        }
+                        val resolvedDetails = if (item.operation == FileOperationType.WRITE) {
+                            event.output.ifBlank { if (event.success) "File written" else "Failed to write file" }
+                        } else if (!event.success) {
+                            event.output.take(160)
+                        } else {
+                            item.details
+                        }
                         item.copy(
-                            state = if (event.success) ToolCardState.SUCCESS else ToolCardState.FAILED,
-                            previewContent = event.output,
+                            state = resolvedState,
+                            previewContent = keptPreview,
                             durationMs = event.durationMs,
-                            details = if (event.success) "Completed successfully" else "Failed to access path"
+                            details = resolvedDetails
                         )
                     }
                     item is TimelineItem.GenericToolActivity && item.callId == event.toolCallId -> {
                         item.copy(
-                            state = if (event.success) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                            state = resolvedState,
                             resultText = event.output,
                             isSuccess = event.success,
                             durationMs = event.durationMs
                         )
                     }
+                    else -> item
+                }
+            }
+            copy(timelineItems = updated)
+        }
+    }
+
+    private fun finalizeActiveToolsOnStop(terminalState: ToolCardState) {
+        updateState {
+            val updated = timelineItems.map { item ->
+                val isActive = when (item) {
+                    is TimelineItem.CommandActivity -> item.state == ToolCardState.RUNNING || item.state == ToolCardState.APPROVAL_REQUIRED || item.state == ToolCardState.PENDING
+                    is TimelineItem.FileActivity -> item.state == ToolCardState.RUNNING || item.state == ToolCardState.APPROVAL_REQUIRED || item.state == ToolCardState.PENDING
+                    is TimelineItem.GenericToolActivity -> item.state == ToolCardState.RUNNING || item.state == ToolCardState.APPROVAL_REQUIRED || item.state == ToolCardState.PENDING
+                    else -> false
+                }
+                if (!isActive) item
+                else when (item) {
+                    is TimelineItem.CommandActivity -> item.copy(state = terminalState)
+                    is TimelineItem.FileActivity -> item.copy(state = terminalState)
+                    is TimelineItem.GenericToolActivity -> item.copy(state = terminalState, isSuccess = false)
                     else -> item
                 }
             }
@@ -690,9 +743,6 @@ class AgentViewModel(
                 }
             }
             copy(timelineItems = updated)
-        }
-        if (currentState.isAutoScrollEnabled) {
-            sendEffect(AgentEffect.ScrollToBottom)
         }
     }
 
@@ -832,7 +882,7 @@ class AgentViewModel(
                                         id = "call_$callId",
                                         callId = callId,
                                         command = cmd,
-                                        state = ToolCardState.RUNNING,
+                                        state = ToolCardState.PENDING,
                                         isExpanded = false
                                     )
                                 }
@@ -843,7 +893,7 @@ class AgentViewModel(
                                         callId = callId,
                                         operation = FileOperationType.READ,
                                         path = path,
-                                        state = ToolCardState.RUNNING
+                                        state = ToolCardState.PENDING
                                     )
                                 }
                                 "write_file" -> {
@@ -855,8 +905,8 @@ class AgentViewModel(
                                         operation = FileOperationType.WRITE,
                                         path = path,
                                         details = if (content != null) "${content.length} chars" else "",
-                                        previewContent = content?.take(500),
-                                        state = ToolCardState.RUNNING
+                                        previewContent = content?.take(2000),
+                                        state = ToolCardState.PENDING
                                     )
                                 }
                                 "list_files" -> {
@@ -866,17 +916,19 @@ class AgentViewModel(
                                         callId = callId,
                                         operation = FileOperationType.LIST,
                                         path = path,
-                                        state = ToolCardState.RUNNING
+                                        state = ToolCardState.PENDING
                                     )
                                 }
                                 "search_files" -> {
                                     val path = jsonObject?.get("path")?.jsonPrimitive?.content ?: "/"
+                                    val query = jsonObject?.get("query")?.jsonPrimitive?.content
                                     TimelineItem.FileActivity(
                                         id = "call_$callId",
                                         callId = callId,
                                         operation = FileOperationType.SEARCH,
                                         path = path,
-                                        state = ToolCardState.RUNNING
+                                        details = query?.let { "\"$it\"" }.orEmpty(),
+                                        state = ToolCardState.PENDING
                                     )
                                 }
                                 else -> {
@@ -885,7 +937,7 @@ class AgentViewModel(
                                         callId = callId,
                                         toolName = fnName,
                                         arguments = args,
-                                        state = ToolCardState.RUNNING
+                                        state = ToolCardState.PENDING
                                     )
                                 }
                             }
@@ -903,24 +955,47 @@ class AgentViewModel(
                         } else -1
 
                         val outputText = msg.content.orEmpty()
-                        val isSuccess = !outputText.startsWith("Process execution failed:") &&
-                                        !outputText.startsWith("Command parameter is required") &&
-                                        !outputText.startsWith("Invalid JSON arguments")
+                        val wasStopped = outputText.contains("Tool execution was interrupted") ||
+                            outputText.contains("[Command stopped by user]") ||
+                            outputText.contains("Action rejected by user")
+                        val isSuccess = !wasStopped &&
+                            !outputText.startsWith("Process execution failed:") &&
+                            !outputText.startsWith("Command parameter is required") &&
+                            !outputText.startsWith("Invalid JSON arguments") &&
+                            !outputText.startsWith("Error:")
+                        val resolvedState = when {
+                            wasStopped -> ToolCardState.STOPPED
+                            isSuccess -> ToolCardState.SUCCESS
+                            else -> ToolCardState.FAILED
+                        }
 
                         if (existingIndex != -1) {
                             val existing = items[existingIndex]
                             val updatedItem = when (existing) {
                                 is TimelineItem.CommandActivity -> existing.copy(
-                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    state = resolvedState,
                                     stdout = outputText,
-                                    exitCode = if (isSuccess) 0 else 1
+                                    exitCode = when {
+                                        wasStopped -> 130
+                                        isSuccess -> 0
+                                        else -> 1
+                                    }
                                 )
                                 is TimelineItem.FileActivity -> existing.copy(
-                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
-                                    details = outputText.take(150)
+                                    state = resolvedState,
+                                    previewContent = if (existing.operation == FileOperationType.WRITE && !existing.previewContent.isNullOrBlank()) {
+                                        existing.previewContent
+                                    } else {
+                                        outputText
+                                    },
+                                    details = if (existing.operation == FileOperationType.WRITE || !isSuccess || wasStopped) {
+                                        outputText.take(150)
+                                    } else {
+                                        existing.details
+                                    }
                                 )
                                 is TimelineItem.GenericToolActivity -> existing.copy(
-                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    state = resolvedState,
                                     resultText = outputText,
                                     isSuccess = isSuccess
                                 )
@@ -935,11 +1010,26 @@ class AgentViewModel(
                                     toolName = msg.name ?: "tool",
                                     arguments = "",
                                     resultText = outputText,
-                                    state = if (isSuccess) ToolCardState.SUCCESS else ToolCardState.FAILED,
+                                    state = resolvedState,
                                     isSuccess = isSuccess
                                 )
                             )
                         }
+                    }
+                }
+            }
+
+            if (session.status != "RUNNING") {
+                for (idx in items.indices) {
+                    val item = items[idx]
+                    items[idx] = when {
+                        item is TimelineItem.CommandActivity && (item.state == ToolCardState.PENDING || item.state == ToolCardState.RUNNING) ->
+                            item.copy(state = ToolCardState.STOPPED)
+                        item is TimelineItem.FileActivity && (item.state == ToolCardState.PENDING || item.state == ToolCardState.RUNNING) ->
+                            item.copy(state = ToolCardState.STOPPED)
+                        item is TimelineItem.GenericToolActivity && (item.state == ToolCardState.PENDING || item.state == ToolCardState.RUNNING) ->
+                            item.copy(state = ToolCardState.STOPPED, isSuccess = false)
+                        else -> item
                     }
                 }
             }

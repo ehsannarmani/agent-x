@@ -6,6 +6,7 @@ import io.github.ehsannarmani.agentx.core.agent.context.ModelCapabilityRegistry
 import io.github.ehsannarmani.agentx.core.agent.context.TokenEstimator
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
 import io.github.ehsannarmani.agentx.core.agent.engine.DefaultAgentEngine
+import io.github.ehsannarmani.agentx.core.agent.engine.sanitizeToolCallHistory
 import io.github.ehsannarmani.agentx.core.agent.prompt.SystemPromptBuilder
 import io.github.ehsannarmani.agentx.core.agent.tool.AgentTool
 import io.github.ehsannarmani.agentx.core.agent.tool.DefaultToolApprovalPolicy
@@ -19,6 +20,7 @@ import io.github.ehsannarmani.agentx.core.linux.architecture.LinuxArchitectureDe
 import io.github.ehsannarmani.agentx.core.linux.filesystem.LinuxFilesystemManager
 import io.github.ehsannarmani.agentx.core.linux.manager.LinuxRuntimeManager
 import io.github.ehsannarmani.agentx.core.linux.proot.ProotManager
+import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
 import io.github.ehsannarmani.agentx.data.agent.remote.FunctionCallDto
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMStreamEvent
@@ -242,5 +244,126 @@ class AgentEngineTest {
         job.join()
 
         assertEquals(AgentState.INTERRUPTED, agentEngine.state.value)
+    }
+
+    @Test
+    fun sanitizeToolCallHistory_insertsMissingToolResultsAfterInterrupt() {
+        val history = listOf(
+            ChatMessageDto(role = "system", content = "System"),
+            ChatMessageDto(role = "user", content = "Run ls"),
+            ChatMessageDto(
+                role = "assistant",
+                content = null,
+                toolCalls = listOf(
+                    ToolCallDto(
+                        id = "call_1",
+                        function = FunctionCallDto(name = "run_command", arguments = "{\"command\":\"ls\"}")
+                    ),
+                    ToolCallDto(
+                        id = "call_2",
+                        function = FunctionCallDto(name = "read_file", arguments = "{\"path\":\"a.txt\"}")
+                    )
+                )
+            ),
+            ChatMessageDto(role = "tool", content = "file1", toolCallId = "call_1", name = "run_command"),
+            ChatMessageDto(role = "user", content = "Try again")
+        )
+
+        val (repaired, modified) = sanitizeToolCallHistory(history)
+
+        assertTrue(modified)
+        assertEquals(6, repaired.size)
+        assertEquals("tool", repaired[3].role)
+        assertEquals("call_1", repaired[3].toolCallId)
+        assertEquals("tool", repaired[4].role)
+        assertEquals("call_2", repaired[4].toolCallId)
+        assertEquals("user", repaired[5].role)
+    }
+
+    @Test
+    fun stopToolExecution_invokesRegisteredCancelCallback() = runBlocking {
+        var cancelInvoked = false
+        val slowTool = object : AgentTool {
+            override val definition = ToolDefinition(
+                name = "run_command",
+                description = "Slow command",
+                parametersSchema = kotlinx.serialization.json.JsonObject(emptyMap())
+            )
+
+            override suspend fun execute(argumentsJson: String, context: ToolExecutionContext): ToolExecutionResult {
+                val stopped = kotlinx.coroutines.CompletableDeferred<Unit>()
+                context.onRegisterCancelCallback?.invoke {
+                    cancelInvoked = true
+                    stopped.complete(Unit)
+                }
+                stopped.await()
+                return ToolExecutionResult(
+                    success = false,
+                    output = "[Command stopped by user]",
+                    exitCode = 130,
+                    error = "Command stopped by user"
+                )
+            }
+        }
+
+        val engine = DefaultAgentEngine(
+            llmClient = llmClient,
+            toolRegistry = DefaultToolRegistry(listOf(slowTool)),
+            toolApprovalPolicy = toolApprovalPolicy,
+            systemPromptBuilder = systemPromptBuilder,
+            contextCompressor = contextCompressor,
+            modelCapabilityRegistry = modelCapabilityRegistry,
+            tokenEstimator = tokenEstimator,
+            sessionRepository = sessionRepository,
+            runtimeManager = runtimeManager,
+            filesystemManager = filesystemManager,
+            prootManager = prootManager,
+            architectureDetector = architectureDetector
+        )
+
+        var turn = 0
+        every { llmClient.streamChatCompletion(any(), any()) } answers {
+            turn++
+            if (turn == 1) {
+                flowOf(
+                    LLMStreamEvent.Completed(
+                        finishReason = "tool_calls",
+                        accumulatedContent = "",
+                        toolCalls = listOf(
+                            ToolCallDto(
+                                id = "call_slow",
+                                function = FunctionCallDto(name = "run_command", arguments = "{\"command\": \"sleep 60\"}")
+                            )
+                        )
+                    )
+                )
+            } else {
+                flowOf(
+                    LLMStreamEvent.Completed(
+                        finishReason = "stop",
+                        accumulatedContent = "Stopped.",
+                        toolCalls = emptyList()
+                    )
+                )
+            }
+        }
+
+        val job = engine.startTask(
+            sessionId = "session_stop_cmd",
+            userPrompt = "Sleep",
+            config = testConfig,
+            modelId = "gpt-4o"
+        )
+
+        for (i in 1..20) {
+            if (engine.state.value == AgentState.EXECUTING_TOOL) break
+            kotlinx.coroutines.delay(50)
+        }
+
+        engine.stopToolExecution("call_slow")
+        job.join()
+
+        assertTrue(cancelInvoked)
+        assertEquals(AgentState.COMPLETED, engine.state.value)
     }
 }
