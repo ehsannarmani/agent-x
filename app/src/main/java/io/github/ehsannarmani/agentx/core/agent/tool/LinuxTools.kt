@@ -1,6 +1,7 @@
 ﻿package io.github.ehsannarmani.agentx.core.agent.tool
 
 import io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile
+import io.github.ehsannarmani.agentx.core.utils.DiffUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -37,6 +38,10 @@ class RunCommandTool(
                     put("type", "string")
                     put("description", "The Linux shell command to execute in Bash.")
                 }
+                putJsonObject("title") {
+                    put("type", "string")
+                    put("description", "Mandatory concise title (2-5 words) summarizing the high-level intent of this command for the UI header in present participle, e.g. 'Building application', 'Installing dependencies', 'Running unit tests', 'Checking git status'.")
+                }
                 putJsonObject("working_directory") {
                     put("type", "string")
                     put("description", "Optional working directory in the guest Linux filesystem (defaults to /root).")
@@ -48,6 +53,7 @@ class RunCommandTool(
             }
             putJsonArray("required") {
                 add(kotlinx.serialization.json.JsonPrimitive("command"))
+                add(kotlinx.serialization.json.JsonPrimitive("title"))
             }
         }
     )
@@ -520,6 +526,12 @@ class WriteFileTool(
         val rootfsDir = context.filesystemManager.getRootfsDir(profile)
         val targetFile = resolveGuestFile(rootfsDir, rawPath, context.workingDirectory, context.workspace)
 
+        val oldContent = if (targetFile.exists() && targetFile.isFile) {
+            try { targetFile.readText() } catch (e: Exception) { null }
+        } else {
+            null
+        }
+
         try {
             targetFile.parentFile?.mkdirs()
             if (append) {
@@ -528,14 +540,34 @@ class WriteFileTool(
                 targetFile.writeText(content)
             }
 
-            val byteCount = content.toByteArray().size
-            val linesCount = content.lines().size
+            val newContent = if (append && oldContent != null) oldContent + content else content
+            val diffResult = DiffUtils.computeDiff(oldContent, newContent, rawPath)
+            val byteCount = newContent.toByteArray().size
             val action = if (append) "appended to" else "written to"
+            val statsSummary = if (diffResult.linesAdded > 0 && diffResult.linesDeleted > 0) {
+                "+${diffResult.linesAdded}, -${diffResult.linesDeleted} lines"
+            } else if (diffResult.linesAdded > 0) {
+                "+${diffResult.linesAdded} lines"
+            } else if (diffResult.linesDeleted > 0) {
+                "-${diffResult.linesDeleted} lines"
+            } else {
+                "0 lines changed"
+            }
+
+            val outputText = buildString {
+                append("Successfully $action '$rawPath' ($statsSummary, $byteCount bytes).")
+                if (diffResult.diffText.isNotBlank()) {
+                    append("\n").append(diffResult.diffText)
+                }
+            }
 
             ToolExecutionResult(
                 success = true,
-                output = "Successfully $action '$rawPath' ($byteCount bytes, $linesCount lines).",
-                durationMs = 15
+                output = outputText,
+                durationMs = 15,
+                linesAdded = diffResult.linesAdded,
+                linesDeleted = diffResult.linesDeleted,
+                diffContent = diffResult.diffText.ifBlank { null }
             )
         } catch (e: Exception) {
             ToolExecutionResult.failure("Failed to write to file '$rawPath': ${e.message}")

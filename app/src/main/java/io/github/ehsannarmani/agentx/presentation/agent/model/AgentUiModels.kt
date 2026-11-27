@@ -42,6 +42,7 @@ sealed interface TimelineItem {
         override val id: String,
         val callId: String,
         val command: String,
+        val title: String? = null,
         val state: ToolCardState = ToolCardState.RUNNING,
         val exitCode: Int? = null,
         val stdout: String = "",
@@ -59,6 +60,9 @@ sealed interface TimelineItem {
         val details: String = "",
         val previewContent: String? = null,
         val durationMs: Long? = null,
+        val linesAdded: Int = 0,
+        val linesDeleted: Int = 0,
+        val diffContent: String? = null,
         val isExpanded: Boolean = false
     ) : TimelineItem
 

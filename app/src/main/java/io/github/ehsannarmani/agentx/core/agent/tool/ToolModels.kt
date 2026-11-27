@@ -43,7 +43,10 @@ data class ToolExecutionResult(
     val exitCode: Int? = null,
     val error: String? = null,
     val durationMs: Long = 0,
-    val isTruncated: Boolean = false
+    val isTruncated: Boolean = false,
+    val linesAdded: Int? = null,
+    val linesDeleted: Int? = null,
+    val diffContent: String? = null
 ) {
     companion object {
         fun success(output: String, durationMs: Long = 0, exitCode: Int = 0): ToolExecutionResult {

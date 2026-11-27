@@ -50,6 +50,7 @@ interface AgentEngine {
     val activeStreamingText: StateFlow<String>
     val contextUsage: StateFlow<ContextUsageSnapshot?>
     val pendingApproval: StateFlow<PendingApproval?>
+    val activeSessionId: StateFlow<String?>
 
     fun startTask(
         sessionId: String,
@@ -107,6 +108,9 @@ class DefaultAgentEngine(
     private val _pendingApproval = MutableStateFlow<PendingApproval?>(null)
     override val pendingApproval: StateFlow<PendingApproval?> = _pendingApproval.asStateFlow()
 
+    private val _activeSessionId = MutableStateFlow<String?>(null)
+    override val activeSessionId: StateFlow<String?> = _activeSessionId.asStateFlow()
+
     private var approvalDeferred: CompletableDeferred<Boolean>? = null
 
     override fun startTask(
@@ -118,6 +122,7 @@ class DefaultAgentEngine(
     ): Job {
         val runToken = UUID.randomUUID().toString()
         activeRunToken = runToken
+        _activeSessionId.value = sessionId
         interruptedByApi = false
         activeToolCancels.values.forEach { runCatching { it() } }
         activeToolCancels.clear()
@@ -184,6 +189,8 @@ class DefaultAgentEngine(
             currentWorkDir = workspace.guestPath
         }
 
+        sessionRepository.updateSessionStatus(sessionId, "RUNNING")
+
         val capabilities = modelCapabilityRegistry.resolveCapabilities(modelId)
         val activeProfile = runtimeManager.getActiveProfile() ?: io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile.DEBIAN_ARM64
         val rootfsDir = filesystemManager.getRootfsDir(activeProfile)
@@ -205,16 +212,22 @@ class DefaultAgentEngine(
             Timber.w("Repaired incomplete tool calls in session $sessionId history")
             sessionRepository.replaceMessages(sessionId, history)
         }
-        if (history.isEmpty() || history.firstOrNull()?.role != "system") {
-            val systemPrompt = systemPromptBuilder.buildSystemPrompt(
-                profile = activeProfile,
-                architectureDetector = architectureDetector,
-                workingDirectory = currentWorkDir,
-                workspace = workspace
-            )
-            val systemMessage = ChatMessageDto(role = "system", content = systemPrompt)
+        val systemPrompt = systemPromptBuilder.buildSystemPrompt(
+            profile = activeProfile,
+            architectureDetector = architectureDetector,
+            workingDirectory = currentWorkDir,
+            workspace = workspace
+        )
+        val systemMessage = ChatMessageDto(role = "system", content = systemPrompt)
+        if (history.isEmpty()) {
             history.add(0, systemMessage)
             sessionRepository.appendMessage(sessionId, systemMessage, 0)
+        } else if (history.firstOrNull()?.role == "system") {
+            history[0] = systemMessage
+            sessionRepository.replaceMessages(sessionId, history)
+        } else {
+            history.add(0, systemMessage)
+            sessionRepository.replaceMessages(sessionId, history)
         }
 
         // Append current user message
@@ -435,7 +448,10 @@ class DefaultAgentEngine(
                                 output = toolResult.output,
                                 exitCode = toolResult.exitCode,
                                 durationMs = toolResult.durationMs,
-                                isTruncated = toolResult.isTruncated
+                                isTruncated = toolResult.isTruncated,
+                                linesAdded = toolResult.linesAdded,
+                                linesDeleted = toolResult.linesDeleted,
+                                diffContent = toolResult.diffContent
                             )
                         )
 
@@ -499,6 +515,9 @@ class DefaultAgentEngine(
                 emitEvent(AgentEvent.AgentFailed(errorMsg))
             }
         } finally {
+            if (runToken == activeRunToken) {
+                _activeSessionId.value = null
+            }
             withContext(NonCancellable) {
                 if (workspace != null) {
                     try {

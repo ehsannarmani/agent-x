@@ -4,7 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -17,8 +22,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,14 +49,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ehsannarmani.agentx.R
@@ -58,6 +71,7 @@ import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppDi
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
+import io.github.ehsannarmani.agentx.core.designsystem.typography.UbuntuMono
 import io.github.ehsannarmani.agentx.presentation.agent.model.TimelineItem
 import io.github.ehsannarmani.agentx.presentation.agent.model.ToolCardState
 import kotlinx.coroutines.delay
@@ -85,7 +99,32 @@ fun CommandExecutionCard(
         label = "command_chevron_rotation"
     )
 
-    val titleText = when (activity.state) {
+    val infiniteTransition = rememberInfiniteTransition(label = "terminal_cursor_blink")
+    val cursorAlpha by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "cursor_alpha"
+    )
+
+    val titleText = remember(activity.title, activity.state) {
+        val customTitle = activity.title?.trim()
+        if (!customTitle.isNullOrEmpty()) {
+            when (activity.state) {
+                ToolCardState.RUNNING -> "${customTitle.removeSuffix("...")}..."
+                ToolCardState.SUCCESS -> customTitle
+                ToolCardState.FAILED -> "$customTitle (Failed)"
+                ToolCardState.STOPPED -> "$customTitle (Stopped)"
+                ToolCardState.APPROVAL_REQUIRED -> "$customTitle (Approval required)"
+                ToolCardState.PENDING -> customTitle
+            }
+        } else {
+            null
+        }
+    } ?: when (activity.state) {
         ToolCardState.RUNNING -> stringResource(R.string.command_running_title)
         ToolCardState.SUCCESS -> stringResource(R.string.command_ran_title)
         ToolCardState.FAILED -> stringResource(R.string.command_failed_title)
@@ -129,13 +168,31 @@ fun CommandExecutionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (commandSummary.isNotBlank()) {
-                    Text(
-                        text = commandSummary,
-                        style = AppTheme.typography.technicalMetadata,
-                        color = AppTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "$",
+                            style = AppTheme.typography.technicalMetadata.copy(
+                                fontFamily = UbuntuMono,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp
+                            ),
+                            color = AppTheme.colors.primary.copy(alpha = 0.75f)
+                        )
+                        Text(
+                            text = commandSummary,
+                            style = AppTheme.typography.technicalMetadata.copy(
+                                fontFamily = UbuntuMono,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = AppTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
@@ -174,13 +231,13 @@ fun CommandExecutionCard(
                 } else if (activity.state == ToolCardState.FAILED && activity.exitCode != null && activity.exitCode != 0) {
                     Text(
                         text = stringResource(R.string.terminal_exit_code, activity.exitCode),
-                        style = AppTheme.typography.technicalMetadata,
+                        style = AppTheme.typography.technicalMetadata.copy(fontFamily = UbuntuMono),
                         color = AppTheme.colors.error
                     )
                 } else if (activity.durationMs != null && activity.durationMs > 0) {
                     Text(
                         text = formatDurationMs(activity.durationMs),
-                        style = AppTheme.typography.technicalMetadata,
+                        style = AppTheme.typography.technicalMetadata.copy(fontFamily = UbuntuMono),
                         color = AppTheme.colors.textTertiary
                     )
                 }
@@ -196,7 +253,7 @@ fun CommandExecutionCard(
             }
         }
 
-        // Animated Expandable Details (Subtitle-style Output without Card Container)
+        // Animated Expandable Details (Sleek developer terminal presentation with Ubuntu font, no card container)
         AnimatedVisibility(
             visible = activity.isExpanded,
             enter = expandVertically(tween(220)) + fadeIn(tween(180)),
@@ -210,7 +267,18 @@ fun CommandExecutionCard(
                 }
             }
 
+            val annotatedLogs = rememberHighlightedLogs(
+                stdout = activity.stdout,
+                stderr = activity.stderr,
+                defaultColor = AppTheme.colors.textSecondary.copy(alpha = 0.85f),
+                errorColor = AppTheme.colors.error,
+                warningColor = AppTheme.colors.warning,
+                infoColor = AppTheme.colors.primaryLight,
+                successColor = AppTheme.colors.success
+            )
+
             val verticalScrollState = rememberScrollState()
+            val horizontalScrollState = rememberScrollState()
             var userScrolledUp by remember { mutableStateOf(false) }
 
             // Track if user manually scrolled up away from the bottom
@@ -229,74 +297,217 @@ fun CommandExecutionCard(
                 }
             }
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 38.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .height(IntrinsicSize.Min)
+                    .padding(start = 2.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)
             ) {
-                // Full command subtitle row (clickable to copy)
-                Row(
+                // Left vertical guide rail aligned directly under the center of the 26dp circle
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(AppTheme.shapes.extraSmall)
-                        .clickable {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Command", activity.command))
-                            isCommandCopied = true
-                        }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .width(26.dp)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    Text(
-                        text = "$ ${activity.command}",
-                        style = AppTheme.typography.code.copy(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
-                        ),
-                        color = AppTheme.colors.primaryLight.copy(alpha = 0.85f),
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(
+                                color = when (activity.state) {
+                                    ToolCardState.RUNNING -> AppTheme.colors.primary.copy(alpha = 0.45f)
+                                    ToolCardState.FAILED -> AppTheme.colors.error.copy(alpha = 0.45f)
+                                    else -> AppTheme.colors.borderSubtle.copy(alpha = 0.75f)
+                                }
+                            )
                     )
-                    if (isCommandCopied) {
-                        Text(
-                            text = stringResource(R.string.copied),
-                            style = AppTheme.typography.caption,
-                            color = AppTheme.colors.success
-                        )
-                    }
                 }
 
-                // Subtitle-style Output logs (bounded to max 300dp, auto-scrolling to newest lines)
-                if (displayOutput.isNotBlank()) {
-                    SelectionContainer {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 300.dp)
-                                .verticalScroll(verticalScrollState)
-                        ) {
+                Spacer(modifier = Modifier.width(AppTheme.spacing.md))
+
+                // Terminal Command & Logs Column
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Command execution row with Ubuntu Mono, prompt symbol, and copy action
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(AppTheme.shapes.extraSmall)
+                            .clickable {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Command", activity.command))
+                                isCommandCopied = true
+                            }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "$",
+                            style = AppTheme.typography.code.copy(
+                                fontFamily = UbuntuMono,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp
+                            ),
+                            color = AppTheme.colors.primary
+                        )
+
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = displayOutput,
-                                style = AppTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp
+                                text = activity.command,
+                                style = AppTheme.typography.code.copy(
+                                    fontFamily = UbuntuMono,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp
                                 ),
-                                color = AppTheme.colors.textSecondary.copy(alpha = 0.75f)
+                                color = AppTheme.colors.textPrimary
+                            )
+                        }
+
+                        if (isCommandCopied) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                    tint = AppTheme.colors.success
+                                )
+                                Text(
+                                    text = stringResource(R.string.copied),
+                                    style = AppTheme.typography.caption.copy(fontFamily = UbuntuMono),
+                                    color = AppTheme.colors.success
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = AppIcons.Copy,
+                                contentDescription = stringResource(R.string.copy_text),
+                                modifier = Modifier.size(13.dp),
+                                tint = AppTheme.colors.textTertiary.copy(alpha = 0.6f)
                             )
                         }
                     }
-                } else {
-                    Text(
-                        text = if (activity.state == ToolCardState.RUNNING) {
-                            stringResource(R.string.status_running)
-                        } else {
-                            stringResource(R.string.terminal_no_output)
-                        },
-                        style = AppTheme.typography.caption,
-                        color = AppTheme.colors.textTertiary.copy(alpha = 0.7f)
-                    )
+
+                    // Output logs (Ubuntu Mono, bounded to max 300dp, auto-scrolling to newest lines)
+                    if (displayOutput.isNotBlank()) {
+                        SelectionContainer {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 300.dp)
+                                    .verticalScroll(verticalScrollState)
+                                    .horizontalScroll(horizontalScrollState)
+                            ) {
+                                Column {
+                                    Text(
+                                        text = annotatedLogs,
+                                        style = AppTheme.typography.terminalOutput.copy(
+                                            fontFamily = UbuntuMono,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.5.sp
+                                        )
+                                    )
+
+                                    if (activity.state == ToolCardState.RUNNING) {
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 6.dp, height = 12.dp)
+                                                .alpha(cursorAlpha)
+                                                .background(AppTheme.colors.primary, shape = RoundedCornerShape(1.dp))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (activity.state == ToolCardState.RUNNING) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 6.dp, height = 12.dp)
+                                        .alpha(cursorAlpha)
+                                        .background(AppTheme.colors.primary, shape = RoundedCornerShape(1.dp))
+                                )
+                                Text(
+                                    text = stringResource(R.string.status_running),
+                                    style = AppTheme.typography.caption.copy(fontFamily = UbuntuMono),
+                                    color = AppTheme.colors.textTertiary
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.terminal_no_output),
+                                    style = AppTheme.typography.caption.copy(fontFamily = UbuntuMono),
+                                    color = AppTheme.colors.textTertiary.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberHighlightedLogs(
+    stdout: String,
+    stderr: String,
+    defaultColor: Color,
+    errorColor: Color,
+    warningColor: Color,
+    infoColor: Color,
+    successColor: Color
+): AnnotatedString {
+    return remember(stdout, stderr, defaultColor, errorColor, warningColor, infoColor, successColor) {
+        val fullText = if (stdout.isNotBlank() && stderr.isNotBlank()) {
+            stdout.trimEnd() + "\n" + stderr.trimEnd()
+        } else {
+            stdout.ifBlank { stderr }.trimEnd()
+        }
+
+        if (fullText.isEmpty()) return@remember AnnotatedString("")
+
+        buildAnnotatedString {
+            val lines = fullText.lines()
+            lines.forEachIndexed { index, line ->
+                val lower = line.lowercase()
+                val lineStyle = when {
+                    lower.contains("error") || lower.contains("fail") || lower.contains("fatal") ||
+                            lower.contains("exception") || lower.startsWith("err:") -> {
+                        SpanStyle(color = errorColor, fontWeight = FontWeight.Medium)
+                    }
+                    lower.contains("warn") || lower.startsWith("warning:") -> {
+                        SpanStyle(color = warningColor)
+                    }
+                    lower.contains("success") || lower.contains("completed") || lower.startsWith("ok") -> {
+                        SpanStyle(color = successColor)
+                    }
+                    lower.startsWith("$ ") || lower.startsWith("> ") || lower.startsWith(">>>") -> {
+                        SpanStyle(color = infoColor, fontWeight = FontWeight.SemiBold)
+                    }
+                    else -> {
+                        SpanStyle(color = defaultColor)
+                    }
+                }
+
+                withStyle(lineStyle) {
+                    append(line)
+                }
+                if (index < lines.size - 1) {
+                    append("\n")
                 }
             }
         }

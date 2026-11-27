@@ -3,9 +3,16 @@
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.ehsannarmani.agentx.R
+
+val UbuntuMono = FontFamily(
+    Font(R.font.ubuntu_mono_regular, FontWeight.Normal),
+    Font(R.font.ubuntu_mono_bold, FontWeight.Bold)
+)
 
 /**
  * Technical and semantic typography system designed for a developer AI tool.
@@ -171,37 +178,37 @@ val DefaultAppTypography = AppTypography(
         letterSpacing = 1.2.sp
     ),
 
-    // Monospace Developer Typography
+    // Monospace Developer Typography (Powered by Ubuntu Mono)
     code = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = UbuntuMono,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.sp
     ),
     inlineCode = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = UbuntuMono,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.sp
     ),
     terminalOutput = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = UbuntuMono,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.sp
     ),
     filePath = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = UbuntuMono,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = (-0.1).sp
     ),
     technicalMetadata = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = UbuntuMono,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
         lineHeight = 14.sp,

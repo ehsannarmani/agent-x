@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
@@ -90,7 +91,8 @@ fun FileActivityCard(
         }
     }
 
-    val hasExpandableContent = !activity.previewContent.isNullOrBlank() ||
+    val hasExpandableContent = !activity.diffContent.isNullOrBlank() ||
+        !activity.previewContent.isNullOrBlank() ||
         activity.path.isNotBlank() ||
         activity.details.isNotBlank()
 
@@ -143,6 +145,34 @@ fun FileActivityCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
             ) {
+                if (activity.operation == FileOperationType.WRITE && (activity.linesAdded > 0 || activity.linesDeleted > 0)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (activity.linesAdded > 0 || (activity.linesAdded == 0 && activity.linesDeleted == 0)) {
+                            Text(
+                                text = "+${activity.linesAdded}",
+                                style = AppTheme.typography.technicalMetadata.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                ),
+                                color = AppTheme.colors.success
+                            )
+                        }
+                        if (activity.linesDeleted > 0) {
+                            Text(
+                                text = "-${activity.linesDeleted}",
+                                style = AppTheme.typography.technicalMetadata.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                ),
+                                color = AppTheme.colors.error
+                            )
+                        }
+                    }
+                }
+
                 if (activity.durationMs != null && activity.durationMs > 0) {
                     Text(
                         text = formatDurationMs(activity.durationMs),
@@ -183,7 +213,7 @@ fun FileActivityCard(
                     )
                 }
 
-                if (activity.details.isNotBlank()) {
+                if (activity.details.isNotBlank() && activity.operation != FileOperationType.WRITE) {
                     Text(
                         text = activity.details,
                         style = AppTheme.typography.caption,
@@ -191,7 +221,14 @@ fun FileActivityCard(
                     )
                 }
 
-                if (!activity.previewContent.isNullOrBlank()) {
+                if (activity.operation == FileOperationType.WRITE && !activity.diffContent.isNullOrBlank()) {
+                    GitDiffView(
+                        diffContent = activity.diffContent,
+                        filename = activity.path.substringAfterLast('/').ifBlank { null },
+                        linesAdded = activity.linesAdded,
+                        linesDeleted = activity.linesDeleted
+                    )
+                } else if (!activity.previewContent.isNullOrBlank()) {
                     CodeBlock(
                         code = activity.previewContent,
                         filename = activity.path.substringAfterLast('/').ifBlank { null },
@@ -347,8 +384,9 @@ fun FileActivityCardPreview() {
                     operation = FileOperationType.WRITE,
                     path = "/root/workspace/main.py",
                     state = ToolCardState.SUCCESS,
-                    details = "Successfully written to '/root/workspace/main.py' (86 bytes, 4 lines).",
-                    previewContent = "def main():\n    print('Hello from PRoot')\n\nif __name__ == '__main__':\n    main()",
+                    linesAdded = 4,
+                    linesDeleted = 1,
+                    diffContent = "@@ -1,3 +1,6 @@\n def main():\n-    print('Hello')\n+    # New greeting\n+    print('Hello from PRoot')\n+    return 0\n \n if __name__ == '__main__':",
                     durationMs = 15,
                     isExpanded = true
                 ),

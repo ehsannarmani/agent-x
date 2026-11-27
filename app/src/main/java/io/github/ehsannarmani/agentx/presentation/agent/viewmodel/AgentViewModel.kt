@@ -4,6 +4,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEngine
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEvent
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
+import io.github.ehsannarmani.agentx.core.utils.DiffUtils
+import kotlinx.serialization.json.contentOrNull
 import io.github.ehsannarmani.agentx.core.utils.TitleUtils
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatCompletionRequestDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
@@ -221,6 +223,14 @@ class AgentViewModel(
     override fun handleIntent(intent: AgentIntent) {
         when (intent) {
             is AgentIntent.InitWorkspace -> {
+                val sameWorkspace = intent.workspaceId == null || intent.workspaceId == currentState.workspaceId
+                val sameSession = intent.sessionId == null || intent.sessionId == currentState.sessionId
+
+                if (sameWorkspace && sameSession && currentState.workspaceId.isNotEmpty()) {
+                    Timber.d("InitWorkspace: workspace and session already loaded, skipping reload.")
+                    return
+                }
+
                 loadActiveWorkspace(intent.workspaceId, intent.sessionId)
                 if (intent.sessionId != null) {
                     loadExistingSession(intent.sessionId)
@@ -527,7 +537,10 @@ class AgentViewModel(
                 updateToolCardState(event.toolCallId, ToolCardState.RUNNING)
                 context?.let { ctx ->
                     val desc = when (event.toolName) {
-                        "run_command" -> "Executing Linux shell command..."
+                        "run_command" -> {
+                            val item = currentState.timelineItems.find { (it as? TimelineItem.CommandActivity)?.callId == event.toolCallId } as? TimelineItem.CommandActivity
+                            if (!item?.title.isNullOrBlank()) "${item!!.title}..." else "Executing Linux shell command..."
+                        }
                         "read_file" -> "Reading project file..."
                         "write_file" -> "Writing code to file..."
                         "list_files" -> "Listing directory files..."
@@ -630,10 +643,15 @@ class AgentViewModel(
         val item: TimelineItem = when (toolName) {
             "run_command" -> {
                 val cmd = jsonObject?.get("command")?.jsonPrimitive?.content ?: arguments
+                val aiTitle = jsonObject?.get("title")?.jsonPrimitive?.contentOrNull
+                    ?: jsonObject?.get("action_title")?.jsonPrimitive?.contentOrNull
+                    ?: jsonObject?.get("summary")?.jsonPrimitive?.contentOrNull
+                val cleanTitle = aiTitle?.trim()?.removeSuffix(".")?.ifBlank { null }
                 TimelineItem.CommandActivity(
                     id = "call_$callId",
                     callId = callId,
                     command = cmd,
+                    title = cleanTitle,
                     state = ToolCardState.RUNNING,
                     isExpanded = false
                 )
@@ -721,13 +739,29 @@ class AgentViewModel(
                         )
                     }
                     item is TimelineItem.FileActivity && item.callId == event.toolCallId -> {
-                        val keptPreview = if (item.operation == FileOperationType.WRITE && !item.previewContent.isNullOrBlank()) {
+                        val diff = event.diffContent ?: if (item.operation == FileOperationType.WRITE) DiffUtils.extractDiffFromOutput(event.output) else null
+                        val (extractedAdded, extractedDeleted) = if (event.linesAdded != null && event.linesDeleted != null) {
+                            event.linesAdded to event.linesDeleted
+                        } else if (item.operation == FileOperationType.WRITE) {
+                            DiffUtils.extractStatsFromOutput(event.output)
+                        } else {
+                            0 to 0
+                        }
+
+                        val keptPreview = if (diff != null) {
+                            diff
+                        } else if (item.operation == FileOperationType.WRITE && !item.previewContent.isNullOrBlank()) {
                             item.previewContent
                         } else {
                             event.output
                         }
+
                         val resolvedDetails = if (item.operation == FileOperationType.WRITE) {
-                            event.output.ifBlank { if (event.success) "File written" else "Failed to write file" }
+                            if (extractedAdded > 0 || extractedDeleted > 0) {
+                                "+$extractedAdded -$extractedDeleted"
+                            } else {
+                                event.output.substringBefore('\n').ifBlank { if (event.success) "File written" else "Failed to write file" }
+                            }
                         } else if (!event.success) {
                             event.output.take(160)
                         } else {
@@ -737,7 +771,10 @@ class AgentViewModel(
                             state = resolvedState,
                             previewContent = keptPreview,
                             durationMs = event.durationMs,
-                            details = resolvedDetails
+                            details = resolvedDetails,
+                            linesAdded = extractedAdded,
+                            linesDeleted = extractedDeleted,
+                            diffContent = diff
                         )
                     }
                     item is TimelineItem.GenericToolActivity && item.callId == event.toolCallId -> {
@@ -926,10 +963,15 @@ class AgentViewModel(
                             val toolItem: TimelineItem = when (fnName) {
                                 "run_command" -> {
                                     val cmd = jsonObject?.get("command")?.jsonPrimitive?.content ?: args
+                                    val aiTitle = jsonObject?.get("title")?.jsonPrimitive?.contentOrNull
+                                        ?: jsonObject?.get("action_title")?.jsonPrimitive?.contentOrNull
+                                        ?: jsonObject?.get("summary")?.jsonPrimitive?.contentOrNull
+                                    val cleanTitle = aiTitle?.trim()?.removeSuffix(".")?.ifBlank { null }
                                     TimelineItem.CommandActivity(
                                         id = "call_$callId",
                                         callId = callId,
                                         command = cmd,
+                                        title = cleanTitle,
                                         state = ToolCardState.PENDING,
                                         isExpanded = false
                                     )
@@ -1029,19 +1071,40 @@ class AgentViewModel(
                                         else -> 1
                                     }
                                 )
-                                is TimelineItem.FileActivity -> existing.copy(
-                                    state = resolvedState,
-                                    previewContent = if (existing.operation == FileOperationType.WRITE && !existing.previewContent.isNullOrBlank()) {
+                                is TimelineItem.FileActivity -> {
+                                    val diff = if (existing.operation == FileOperationType.WRITE) DiffUtils.extractDiffFromOutput(outputText) else null
+                                    val (extractedAdded, extractedDeleted) = if (existing.operation == FileOperationType.WRITE) {
+                                        DiffUtils.extractStatsFromOutput(outputText)
+                                    } else {
+                                        0 to 0
+                                    }
+                                    val keptPreview = if (diff != null) {
+                                        diff
+                                    } else if (existing.operation == FileOperationType.WRITE && !existing.previewContent.isNullOrBlank()) {
                                         existing.previewContent
                                     } else {
                                         outputText
-                                    },
-                                    details = if (existing.operation == FileOperationType.WRITE || !isSuccess || wasStopped) {
+                                    }
+                                    val resolvedDetails = if (existing.operation == FileOperationType.WRITE) {
+                                        if (extractedAdded > 0 || extractedDeleted > 0) {
+                                            "+$extractedAdded -$extractedDeleted"
+                                        } else {
+                                            outputText.substringBefore('\n').take(150)
+                                        }
+                                    } else if (!isSuccess || wasStopped) {
                                         outputText.take(150)
                                     } else {
                                         existing.details
                                     }
-                                )
+                                    existing.copy(
+                                        state = resolvedState,
+                                        previewContent = keptPreview,
+                                        details = resolvedDetails,
+                                        linesAdded = extractedAdded,
+                                        linesDeleted = extractedDeleted,
+                                        diffContent = diff
+                                    )
+                                }
                                 is TimelineItem.GenericToolActivity -> existing.copy(
                                     state = resolvedState,
                                     resultText = outputText,
@@ -1067,7 +1130,10 @@ class AgentViewModel(
                 }
             }
 
-            if (session.status != "RUNNING") {
+            val isEngineRunningForThisSession = (agentEngine.state.value != io.github.ehsannarmani.agentx.core.agent.engine.AgentState.IDLE) &&
+                (agentEngine.activeSessionId.value == sessionId || currentState.sessionId == sessionId)
+
+            if (session.status != "RUNNING" && !isEngineRunningForThisSession) {
                 for (idx in items.indices) {
                     val item = items[idx]
                     items[idx] = when {
@@ -1078,6 +1144,21 @@ class AgentViewModel(
                         item is TimelineItem.GenericToolActivity && (item.state == ToolCardState.PENDING || item.state == ToolCardState.RUNNING) ->
                             item.copy(state = ToolCardState.STOPPED, isSuccess = false)
                         else -> item
+                    }
+                }
+            } else if (isEngineRunningForThisSession) {
+                // If the engine is actively executing this session, ensure the last unfinished tool is shown as RUNNING
+                val lastUnfinishedIndex = items.indexOfLast {
+                    (it is TimelineItem.CommandActivity && it.state == ToolCardState.PENDING) ||
+                        (it is TimelineItem.FileActivity && it.state == ToolCardState.PENDING) ||
+                        (it is TimelineItem.GenericToolActivity && it.state == ToolCardState.PENDING)
+                }
+                if (lastUnfinishedIndex != -1) {
+                    items[lastUnfinishedIndex] = when (val unfinished = items[lastUnfinishedIndex]) {
+                        is TimelineItem.CommandActivity -> unfinished.copy(state = ToolCardState.RUNNING)
+                        is TimelineItem.FileActivity -> unfinished.copy(state = ToolCardState.RUNNING)
+                        is TimelineItem.GenericToolActivity -> unfinished.copy(state = ToolCardState.RUNNING)
+                        else -> unfinished
                     }
                 }
             }

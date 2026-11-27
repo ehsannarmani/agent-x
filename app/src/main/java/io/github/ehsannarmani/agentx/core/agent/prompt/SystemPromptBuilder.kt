@@ -67,6 +67,7 @@ You help the user create, modify, build, inspect, and run software projects thro
 
 ## Tool Execution Rules
 - Always use the provided tools (`run_command`, `read_file`, `write_file`, `list_files`, `search_files`, `stop_daemon`) to perform work.
+- Mandatory for `run_command`: You MUST always provide the `title` parameter with a concise 2-5 word action title in present participle (e.g. 'Building application', 'Installing dependencies', 'Running tests', 'Checking git status') to be displayed directly in the user interface.
 - When creating code or files, use `write_file`.
 - When inspecting project structure, use `list_files` or `search_files`.
 - When verifying code or running builds/tests, use `run_command`.

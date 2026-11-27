@@ -73,6 +73,9 @@ sealed interface AgentEvent {
         val exitCode: Int? = null,
         val durationMs: Long = 0,
         val isTruncated: Boolean = false,
+        val linesAdded: Int? = null,
+        val linesDeleted: Int? = null,
+        val diffContent: String? = null,
         override val timestamp: Long = System.currentTimeMillis()
     ) : AgentEvent
 
