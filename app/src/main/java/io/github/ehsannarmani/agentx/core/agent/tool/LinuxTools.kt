@@ -41,10 +41,6 @@ class RunCommandTool(
                     put("type", "string")
                     put("description", "Optional working directory in the guest Linux filesystem (defaults to /root).")
                 }
-                putJsonObject("timeout_seconds") {
-                    put("type", "integer")
-                    put("description", "Optional execution timeout in seconds (default 60).")
-                }
                 putJsonObject("is_daemon") {
                     put("type", "boolean")
                     put("description", "Set to true for long-running support processes, dev servers, or background services (e.g. 'npm run dev', 'vite', 'node server.js', 'python -m http.server'). When true, the command starts and continues running indefinitely in the background.")
@@ -69,7 +65,6 @@ class RunCommandTool(
         }
 
         val workDir = rootObj["working_directory"]?.jsonPrimitive?.content ?: context.workingDirectory
-        val timeoutSeconds = rootObj["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: context.timeoutSeconds
 
         val explicitDaemon = rootObj["is_daemon"]?.jsonPrimitive?.booleanOrNull ?: false
         val trimmedCommand = rawCommand.trim()
@@ -111,7 +106,7 @@ class RunCommandTool(
         )
 
         val fullCommandList = listOf(prootCmd.executable.absolutePath) + prootCmd.arguments
-        Timber.i("Executing agent command in PRoot (daemon=$effectiveDaemon): $cleanCommand (timeout: ${timeoutSeconds}s)")
+        Timber.i("Executing agent command in PRoot (daemon=$effectiveDaemon): $cleanCommand")
 
         // Daemon Execution Branch
         if (effectiveDaemon && daemonMgr != null) {
@@ -126,6 +121,7 @@ class RunCommandTool(
                 val pb = ProcessBuilder(fullCommandList)
                 pb.directory(prootCmd.workingDirectory)
                 pb.environment().putAll(prootCmd.environment)
+                pb.redirectErrorStream(true)
                 val process = pb.start()
                 daemonProcess = process
 
@@ -227,8 +223,6 @@ class RunCommandTool(
         // Synchronous Command Execution Branch
         var exitCode: Int? = null
         val stdoutOutput = StringBuilder()
-        val stderrOutput = StringBuilder()
-        var timedOut = false
         var isTruncated = false
         val stopRequested = AtomicBoolean(false)
         var runningProcess: Process? = null
@@ -238,6 +232,7 @@ class RunCommandTool(
                 val pb = ProcessBuilder(fullCommandList)
                 pb.directory(prootCmd.workingDirectory)
                 pb.environment().putAll(prootCmd.environment)
+                pb.redirectErrorStream(true)
 
                 val process = pb.start()
                 runningProcess = process
@@ -247,7 +242,7 @@ class RunCommandTool(
                     process.destroyForcibly()
                 }
 
-                val stdoutReader = Thread {
+                val outputReader = Thread {
                     try {
                         process.inputStream.bufferedReader().use { br ->
                             var line: String? = br.readLine()
@@ -264,61 +259,27 @@ class RunCommandTool(
                             }
                         }
                     } catch (_: InterruptedIOException) {
-                        Timber.d("stdout reader interrupted as process finished or terminated")
+                        Timber.d("output reader interrupted as process finished or terminated")
                     } catch (_: IOException) {
-                        Timber.d("stdout stream closed")
+                        Timber.d("output stream closed")
                     } catch (t: Throwable) {
-                        Timber.w(t, "stdout reader error")
+                        Timber.w(t, "output reader error")
                     }
                 }
 
-                val stderrReader = Thread {
-                    try {
-                        process.errorStream.bufferedReader().use { br ->
-                            var line: String? = br.readLine()
-                            var linesCount = 0
-                            while (line != null) {
-                                if (linesCount < 500 && stderrOutput.length < 25_000) {
-                                    stderrOutput.append(line).append("\n")
-                                    context.onOutputChunk?.invoke(line + "\n", true)
-                                } else {
-                                    isTruncated = true
-                                }
-                                linesCount++
-                                line = br.readLine()
-                            }
-                        }
-                    } catch (_: InterruptedIOException) {
-                        Timber.d("stderr reader interrupted as process finished or terminated")
-                    } catch (_: IOException) {
-                        Timber.d("stderr stream closed")
-                    } catch (t: Throwable) {
-                        Timber.w(t, "stderr reader error")
-                    }
-                }
+                outputReader.start()
 
-                stdoutReader.start()
-                stderrReader.start()
-
-                val waitStartMs = System.currentTimeMillis()
-                val timeoutMs = timeoutSeconds.toLong() * 1000L
                 while (process.isAlive && !stopRequested.get()) {
-                    if (System.currentTimeMillis() - waitStartMs >= timeoutMs) {
-                        process.destroyForcibly()
-                        timedOut = true
-                        break
-                    }
                     delay(50)
                 }
 
                 if (stopRequested.get() && process.isAlive) {
                     process.destroyForcibly()
-                } else if (!timedOut && !stopRequested.get()) {
+                } else if (!stopRequested.get()) {
                     exitCode = runCatching { process.exitValue() }.getOrNull()
                 }
 
-                stdoutReader.join(500)
-                stderrReader.join(500)
+                outputReader.join(500)
 
             } catch (c: kotlinx.coroutines.CancellationException) {
                 if (runningProcess?.isAlive == true) runningProcess?.destroyForcibly()
@@ -334,12 +295,8 @@ class RunCommandTool(
             val stoppedOutput = buildString {
                 if (stdoutOutput.isNotEmpty()) {
                     append(stdoutOutput.toString().trimEnd())
+                    append("\n")
                 }
-                if (stderrOutput.isNotEmpty()) {
-                    if (isNotEmpty()) append("\n[stderr]:\n")
-                    append(stderrOutput.toString().trimEnd())
-                }
-                if (isNotEmpty()) append("\n")
                 append("[Command stopped by user]")
             }
             return@withContext ToolExecutionResult(
@@ -352,23 +309,9 @@ class RunCommandTool(
             )
         }
 
-        if (timedOut) {
-            return@withContext ToolExecutionResult(
-                success = false,
-                output = stdoutOutput.toString() + "\n[Command timed out after ${timeoutSeconds} seconds]",
-                exitCode = -1,
-                error = "Command execution timed out after $timeoutSeconds seconds",
-                durationMs = duration
-            )
-        }
-
         val resultOutput = buildString {
             if (stdoutOutput.isNotEmpty()) {
                 append(stdoutOutput.toString().trimEnd())
-            }
-            if (stderrOutput.isNotEmpty()) {
-                if (isNotEmpty()) append("\n[stderr]:\n")
-                append(stderrOutput.toString().trimEnd())
             }
             if (isTruncated) {
                 append("\n[Notice: Output truncated after exceeding 50KB / 1000 lines]")

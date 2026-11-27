@@ -50,6 +50,9 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
     }
+    lint {
+        disable += "ExpiredTargetSdkVersion"
+    }
 }
 
 androidComponents {
@@ -117,10 +120,8 @@ dependencies {
     implementation(libs.apache.commons.compress)
     implementation(libs.tukaani.xz)
 
-    // Compose Icons (Tabler, Feather, Eva)
-    implementation(libs.compose.icons.tabler)
-    implementation(libs.compose.icons.feather)
-    implementation(libs.compose.icons.eva)
+    // Iconsax Compose Icons
+    implementation(libs.iconsax.compose)
 
     // Testing
     testImplementation(libs.junit)

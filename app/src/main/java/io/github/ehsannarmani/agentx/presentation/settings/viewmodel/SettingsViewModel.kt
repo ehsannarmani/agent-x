@@ -1,9 +1,11 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.settings.viewmodel
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ehsannarmani.agentx.core.linux.manager.LinuxRuntimeManager
 import io.github.ehsannarmani.agentx.core.linux.manager.RuntimeState
+import io.github.ehsannarmani.agentx.core.notification.AgentNotificationManager
 import io.github.ehsannarmani.agentx.core.utils.UrlUtils
 import io.github.ehsannarmani.agentx.core.workspace.StoragePermissionManager
 import io.github.ehsannarmani.agentx.domain.provider.model.ConnectionValidationResult
@@ -34,7 +36,8 @@ class SettingsViewModel(
     private val linuxRuntimeManager: LinuxRuntimeManager,
     private val storagePermissionManager: StoragePermissionManager,
     private val validateConnectionUseCase: ValidateConnectionUseCase,
-    private val discoverModelsUseCase: DiscoverModelsUseCase
+    private val discoverModelsUseCase: DiscoverModelsUseCase,
+    private val notificationManager: AgentNotificationManager? = null
 ) : ViewModel() {
 
     val activeProviderConfig: StateFlow<ProviderConfig?> = providerRepository.getActiveProviderConfig()
@@ -63,6 +66,9 @@ class SettingsViewModel(
     private val _hasStoragePermission = MutableStateFlow(storagePermissionManager.hasAllFilesAccess())
     val hasStoragePermission: StateFlow<Boolean> = _hasStoragePermission.asStateFlow()
 
+    private val _hasNotificationPermission = MutableStateFlow(notificationManager?.hasNotificationPermission() ?: false)
+    val hasNotificationPermission: StateFlow<Boolean> = _hasNotificationPermission.asStateFlow()
+
     private val _activeApiKey = MutableStateFlow("")
     val activeApiKey: StateFlow<String> = _activeApiKey.asStateFlow()
 
@@ -79,9 +85,16 @@ class SettingsViewModel(
 
     fun refreshPermission() {
         _hasStoragePermission.value = storagePermissionManager.hasAllFilesAccess()
+        _hasNotificationPermission.value = notificationManager?.hasNotificationPermission() ?: false
+    }
+
+    fun updateNotificationPermission(isGranted: Boolean) {
+        _hasNotificationPermission.value = isGranted
     }
 
     fun getStoragePermissionIntent() = storagePermissionManager.createAllFilesAccessIntent()
+
+    fun getNotificationSettingsIntent(): Intent? = notificationManager?.createNotificationSettingsIntent()
 
     fun reinstallLinuxRuntime() {
         viewModelScope.launch {

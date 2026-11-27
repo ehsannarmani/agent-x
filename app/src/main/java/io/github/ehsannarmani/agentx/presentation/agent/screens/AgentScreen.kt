@@ -5,9 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -135,6 +137,13 @@ fun AgentScreen(
                 }
                 is AgentEffect.ShowToast -> {}
             }
+        }
+    }
+
+    // Auto-scroll to bottom (index 0 with reverseLayout = true) whenever new items arrive or agent is working
+    LaunchedEffect(state.timelineItems.size, state.agentState, isStreamingNonEmptyText) {
+        if (state.timelineItems.isNotEmpty() && (!listState.canScrollBackward || state.isRunning)) {
+            listState.animateScrollToItem(0)
         }
     }
 
@@ -314,10 +323,19 @@ fun AgentScreen(
                     ) {
                         if (showWorkingIndicator) {
                             item(key = "agent_working_indicator") {
-                                AgentWorkingIndicator(
-                                    agentState = state.agentState,
-                                    activeToolName = state.activeToolName
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem(
+                                            fadeInSpec = tween(durationMillis = 250),
+                                            placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                        )
+                                ) {
+                                    AgentWorkingIndicator(
+                                        agentState = state.agentState,
+                                        activeToolName = state.activeToolName
+                                    )
+                                }
                             }
                         }
 
@@ -325,37 +343,46 @@ fun AgentScreen(
                             items = reversedItems,
                             key = { it.id }
                         ) { item ->
-                            when (item) {
-                                is TimelineItem.UserMessage -> {
-                                    UserMessageItem(message = item)
-                                }
-                                is TimelineItem.AssistantMessage -> {
-                                    AssistantMessageItem(message = item)
-                                }
-                                is TimelineItem.CommandActivity -> {
-                                    CommandExecutionCard(
-                                        activity = item,
-                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) },
-                                        onStopCommand = { onIntent(AgentIntent.StopCommand(item.callId)) }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(
+                                        fadeInSpec = tween(durationMillis = 300),
+                                        placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
                                     )
-                                }
-                                is TimelineItem.FileActivity -> {
-                                    FileActivityCard(
-                                        activity = item,
-                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
-                                    )
-                                }
-                                is TimelineItem.GenericToolActivity -> {
-                                    ToolExecutionCard(
-                                        activity = item,
-                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
-                                    )
-                                }
-                                is TimelineItem.CompactionNotice -> {
-                                    CompactionNoticeItem(notice = item)
-                                }
-                                is TimelineItem.SystemNotice -> {
-                                    SystemNoticeItem(notice = item)
+                            ) {
+                                when (item) {
+                                    is TimelineItem.UserMessage -> {
+                                        UserMessageItem(message = item)
+                                    }
+                                    is TimelineItem.AssistantMessage -> {
+                                        AssistantMessageItem(message = item)
+                                    }
+                                    is TimelineItem.CommandActivity -> {
+                                        CommandExecutionCard(
+                                            activity = item,
+                                            onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) },
+                                            onStopCommand = { onIntent(AgentIntent.StopCommand(item.callId)) }
+                                        )
+                                    }
+                                    is TimelineItem.FileActivity -> {
+                                        FileActivityCard(
+                                            activity = item,
+                                            onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
+                                        )
+                                    }
+                                    is TimelineItem.GenericToolActivity -> {
+                                        ToolExecutionCard(
+                                            activity = item,
+                                            onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
+                                        )
+                                    }
+                                    is TimelineItem.CompactionNotice -> {
+                                        CompactionNoticeItem(notice = item)
+                                    }
+                                    is TimelineItem.SystemNotice -> {
+                                        SystemNoticeItem(notice = item)
+                                    }
                                 }
                             }
                         }
@@ -436,7 +463,8 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
             ) {
                 MarkdownContent(
                     markdown = message.content,
-                    isSelectable = true
+                    isSelectable = true,
+                    fillMaxWidth = false
                 )
             }
         }

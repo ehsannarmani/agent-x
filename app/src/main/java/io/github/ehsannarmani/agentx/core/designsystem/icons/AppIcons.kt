@@ -1,83 +1,49 @@
 ﻿package io.github.ehsannarmani.agentx.core.designsystem.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import compose.icons.FeatherIcons
-import compose.icons.TablerIcons
-import compose.icons.feathericons.Play
-import compose.icons.tablericons.AlertCircle
-import compose.icons.tablericons.AlertTriangle
-import compose.icons.tablericons.ArrowLeft
-import compose.icons.tablericons.ArrowRight
-import compose.icons.tablericons.Check
-import compose.icons.tablericons.ChevronDown
-import compose.icons.tablericons.ChevronLeft
-import compose.icons.tablericons.ChevronRight
-import compose.icons.tablericons.CircleCheck
-import compose.icons.tablericons.Code
-import compose.icons.tablericons.Command
-import compose.icons.tablericons.Copy
-import compose.icons.tablericons.Dots
-import compose.icons.tablericons.Eye
-import compose.icons.tablericons.EyeOff
-import compose.icons.tablericons.File
-import compose.icons.tablericons.FileCode
-import compose.icons.tablericons.FileText
-import compose.icons.tablericons.Folder
-import compose.icons.tablericons.GitBranch
-import compose.icons.tablericons.InfoCircle
-import compose.icons.tablericons.PlayCard
-import compose.icons.tablericons.PlayerPlay
-import compose.icons.tablericons.Plus
-import compose.icons.tablericons.Prompt
-import compose.icons.tablericons.Refresh
-import compose.icons.tablericons.Search
-import compose.icons.tablericons.Server
-import compose.icons.tablericons.Settings
-import compose.icons.tablericons.Terminal
-import compose.icons.tablericons.Trash
-import compose.icons.tablericons.X
+import com.github.yohannestz.iconsax_compose.iconsax.Iconsax
 
 /**
- * Centralized Icon system powered by Tabler Icons.
- * All icons adhere to a consistent 2dp stroke weight and clean geometry.
+ * Centralized Icon system powered by Iconsax.
+ * All icons adhere to a consistent linear style and clean geometry.
  */
 object AppIcons {
     // Navigation & Actions
-    val ArrowLeft: ImageVector = TablerIcons.ArrowLeft
-    val ArrowRight: ImageVector = TablerIcons.ArrowRight
-    val ChevronLeft: ImageVector = TablerIcons.ChevronLeft
-    val ChevronRight: ImageVector = TablerIcons.ChevronRight
-    val ChevronDown: ImageVector = TablerIcons.ChevronDown
-    val Close: ImageVector = TablerIcons.X
-    val Check: ImageVector = TablerIcons.Check
-    val CheckCircle: ImageVector = TablerIcons.CircleCheck
-    val Plus: ImageVector = TablerIcons.Plus
-    val More: ImageVector = TablerIcons.Dots
-    val Refresh: ImageVector = TablerIcons.Refresh
-    val Settings: ImageVector = TablerIcons.Settings
-    val Trash: ImageVector = TablerIcons.Trash
-    val Copy: ImageVector = TablerIcons.Copy
-    val Play: ImageVector = FeatherIcons.Play
+    val ArrowLeft: ImageVector get() = Iconsax.Linear.ArrowLeft
+    val ArrowRight: ImageVector get() = Iconsax.Linear.ArrowRight
+    val ChevronLeft: ImageVector get() = Iconsax.Linear.ArrowLeftTwo
+    val ChevronRight: ImageVector get() = Iconsax.Linear.ArrowRightTwo
+    val ChevronDown: ImageVector get() = Iconsax.Linear.ArrowDownTwo
+    val Close: ImageVector get() = Iconsax.Linear.CloseCircle
+    val Check: ImageVector get() = Iconsax.Linear.Check
+    val CheckCircle: ImageVector get() = Iconsax.Linear.TickCircle
+    val Plus: ImageVector get() = Iconsax.Linear.Add
+    val More: ImageVector get() = Iconsax.Linear.More
+    val Refresh: ImageVector get() = Iconsax.Linear.Refresh
+    val Settings: ImageVector get() = Iconsax.Linear.SettingTwo
+    val Trash: ImageVector get() = Iconsax.Linear.Trash
+    val Copy: ImageVector get() = Iconsax.Linear.Copy
+    val Play: ImageVector get() = Iconsax.Linear.Play
 
     // Inputs & Forms
-    val Search: ImageVector = TablerIcons.Search
-    val Eye: ImageVector = TablerIcons.Eye
-    val EyeOff: ImageVector = TablerIcons.EyeOff
+    val Search: ImageVector get() = Iconsax.Linear.SearchNormal
+    val Eye: ImageVector get() = Iconsax.Linear.Eye
+    val EyeOff: ImageVector get() = Iconsax.Linear.EyeSlash
 
     // Developer & System
-    val Terminal: ImageVector = TablerIcons.Terminal
-    val Code: ImageVector = TablerIcons.Code
-    val Command: ImageVector = TablerIcons.Command
-    val Prompt: ImageVector = TablerIcons.Prompt
-    val Server: ImageVector = TablerIcons.Server
-    val FileCode: ImageVector = TablerIcons.FileCode
-    val FileText: ImageVector = TablerIcons.FileText
-    val File: ImageVector = TablerIcons.File
-    val Folder: ImageVector = TablerIcons.Folder
-    val GitBranch: ImageVector = TablerIcons.GitBranch
+    val Terminal: ImageVector get() = Iconsax.Linear.CommandSquare
+    val Code: ImageVector get() = Iconsax.Linear.Code
+    val Command: ImageVector get() = Iconsax.Linear.Command
+    val Prompt: ImageVector get() = Iconsax.Linear.ProgrammingArrow
+    val Server: ImageVector get() = Iconsax.Linear.Data
+    val FileCode: ImageVector get() = Iconsax.Linear.DocumentCode
+    val FileText: ImageVector get() = Iconsax.Linear.DocumentText
+    val File: ImageVector get() = Iconsax.Linear.Document
+    val Folder: ImageVector get() = Iconsax.Linear.Folder
+    val GitBranch: ImageVector get() = Iconsax.Linear.Hierarchy
 
     // Status & Feedback
-    val Info: ImageVector = TablerIcons.InfoCircle
-    val Warning: ImageVector = TablerIcons.AlertTriangle
-    val Error: ImageVector = TablerIcons.AlertCircle
+    val Info: ImageVector get() = Iconsax.Linear.InfoCircle
+    val Warning: ImageVector get() = Iconsax.Linear.WarningTwo
+    val Error: ImageVector get() = Iconsax.Linear.Danger
 }

@@ -32,6 +32,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import android.content.Context
+import io.github.ehsannarmani.agentx.core.service.AgentForegroundService
 import timber.log.Timber
 import java.util.UUID
 
@@ -42,7 +44,8 @@ class AgentViewModel(
     private val providerRepository: ProviderRepository,
     private val modelRepository: ModelRepository,
     private val json: Json,
-    private val llmClient: LLMClient
+    private val llmClient: LLMClient,
+    private val context: Context? = null
 ) : BaseViewModel<AgentUiState, AgentIntent, AgentEffect>(AgentUiState()) {
 
     private var activeConfig: ProviderConfig? = null
@@ -405,6 +408,14 @@ class AgentViewModel(
         sendEffect(AgentEffect.ScrollToBottom)
 
         // Launch Agent Loop
+        context?.let { ctx ->
+            AgentForegroundService.start(
+                context = ctx,
+                title = currentState.sessionTitle.ifBlank { fallbackTitle },
+                initialStatus = "Working on task..."
+            )
+        }
+
         agentEngine.startTask(
             sessionId = currentSessionId,
             userPrompt = trimmed,
@@ -491,6 +502,9 @@ class AgentViewModel(
         when (event) {
             is AgentEvent.ModelRequestStarted -> {
                 updateState { copy(currentIteration = event.turnIndex, activeToolName = null) }
+                context?.let { ctx ->
+                    AgentForegroundService.update(ctx, "Waiting for model (${event.modelId})...")
+                }
             }
 
             is AgentEvent.ModelResponseDelta -> {
@@ -503,11 +517,26 @@ class AgentViewModel(
 
             is AgentEvent.ToolApprovalRequired -> {
                 updateToolCardState(event.toolCallId, ToolCardState.APPROVAL_REQUIRED)
+                context?.let { ctx ->
+                    AgentForegroundService.update(ctx, "Awaiting approval for ${event.toolName}...")
+                }
             }
 
             is AgentEvent.ToolExecutionStarted -> {
                 updateState { copy(activeToolName = event.toolName) }
                 updateToolCardState(event.toolCallId, ToolCardState.RUNNING)
+                context?.let { ctx ->
+                    val desc = when (event.toolName) {
+                        "run_command" -> "Executing Linux shell command..."
+                        "read_file" -> "Reading project file..."
+                        "write_file" -> "Writing code to file..."
+                        "list_files" -> "Listing directory files..."
+                        "search_files" -> "Searching project files..."
+                        "stop_daemon" -> "Stopping background process..."
+                        else -> "Executing: ${event.toolName}..."
+                    }
+                    AgentForegroundService.update(ctx, desc)
+                }
             }
 
             is AgentEvent.ToolOutputChunk -> {
@@ -520,7 +549,9 @@ class AgentViewModel(
             }
 
             is AgentEvent.ContextCompactionStarted -> {
-                // Notice will be finalized on completion
+                context?.let { ctx ->
+                    AgentForegroundService.update(ctx, "Compacting context window...")
+                }
             }
 
             is AgentEvent.ContextCompactionCompleted -> {
@@ -536,6 +567,13 @@ class AgentViewModel(
             is AgentEvent.AgentCompleted -> {
                 finalizeCurrentAssistantMessage(event.finalResponse)
                 updateState { copy(activeToolName = null) }
+                context?.let { ctx ->
+                    AgentForegroundService.stop(
+                        context = ctx,
+                        isSuccess = true,
+                        completionMessage = "Task completed: ${currentState.sessionTitle}"
+                    )
+                }
             }
 
             is AgentEvent.AgentInterrupted -> {
@@ -547,6 +585,13 @@ class AgentViewModel(
                     isError = false
                 )
                 updateState { copy(timelineItems = timelineItems + notice, activeToolName = null) }
+                context?.let { ctx ->
+                    AgentForegroundService.stop(
+                        context = ctx,
+                        isSuccess = false,
+                        completionMessage = "Task stopped: ${event.reason}"
+                    )
+                }
             }
 
             is AgentEvent.AgentFailed -> {
@@ -562,6 +607,13 @@ class AgentViewModel(
                         timelineItems = timelineItems + notice,
                         error = event.errorMessage,
                         activeToolName = null
+                    )
+                }
+                context?.let { ctx ->
+                    AgentForegroundService.stop(
+                        context = ctx,
+                        isSuccess = false,
+                        completionMessage = "Task failed: ${event.errorMessage}"
                     )
                 }
             }
@@ -662,8 +714,8 @@ class AgentViewModel(
                     item is TimelineItem.CommandActivity && item.callId == event.toolCallId -> {
                         item.copy(
                             state = resolvedState,
-                            stdout = if (event.exitCode == 0 || event.success || wasStopped) event.output else item.stdout,
-                            stderr = if (!event.success && !wasStopped && event.exitCode != 0) event.output else item.stderr,
+                            stdout = if (event.output.isNotBlank()) event.output else item.stdout,
+                            stderr = "",
                             exitCode = event.exitCode,
                             durationMs = event.durationMs
                         )
@@ -729,11 +781,7 @@ class AgentViewModel(
             val updated = timelineItems.map { item ->
                 when {
                     item is TimelineItem.CommandActivity && item.callId == callId -> {
-                        if (isStderr) {
-                            item.copy(stderr = (item.stderr + chunk).takeLast(25_000))
-                        } else {
-                            item.copy(stdout = (item.stdout + chunk).takeLast(50_000))
-                        }
+                        item.copy(stdout = (item.stdout + chunk).takeLast(50_000))
                     }
                     item is TimelineItem.GenericToolActivity && item.callId == callId -> {
                         val current = item.resultText ?: ""

@@ -31,6 +31,7 @@ data class OnboardingUiState(
     // Linux Runtime & Permissions
     val linuxRuntimeState: RuntimeState = RuntimeState.Uninitialized,
     val hasStoragePermission: Boolean = false,
+    val hasNotificationPermission: Boolean = false,
     val isInstallingRuntime: Boolean = false,
 
     // Form errors
@@ -74,6 +75,8 @@ sealed interface OnboardingIntent {
     data object CancelLinuxInstallation : OnboardingIntent
     data object RequestStoragePermission : OnboardingIntent
     data object CheckStoragePermission : OnboardingIntent
+    data object CheckNotificationPermission : OnboardingIntent
+    data class NotificationPermissionChanged(val granted: Boolean) : OnboardingIntent
     data object CompleteOnboarding : OnboardingIntent
 }
 

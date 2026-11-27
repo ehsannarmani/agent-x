@@ -388,7 +388,6 @@ class DefaultAgentEngine(
                             val executionContext = ToolExecutionContext(
                                 workingDirectory = currentWorkDir,
                                 workspace = workspace,
-                                timeoutSeconds = 90,
                                 runtimeManager = runtimeManager,
                                 filesystemManager = filesystemManager,
                                 prootManager = prootManager,

@@ -28,7 +28,6 @@ data class ToolDefinition(
 
 data class ToolExecutionContext(
     val workingDirectory: String = "/workspace",
-    val timeoutSeconds: Int = 60,
     val runtimeManager: LinuxRuntimeManager,
     val filesystemManager: LinuxFilesystemManager,
     val prootManager: ProotManager,

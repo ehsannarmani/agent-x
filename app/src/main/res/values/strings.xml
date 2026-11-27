@@ -51,6 +51,11 @@
     <string name="settings_status_denied">Denied</string>
     <string name="settings_storage_description">Project directory bind mounts require All Files Access so that file changes are live and shared directly between PRoot and Android.</string>
     <string name="settings_authorize_storage_button">Authorize Storage Access</string>
+    <string name="settings_section_notifications_title">Notifications &amp; Background Execution</string>
+    <string name="settings_section_notifications_subtitle">Foreground service keep-alive and status alerts</string>
+    <string name="settings_notifications_title">Live Notifications</string>
+    <string name="settings_notifications_description">Allows AgentX to keep tasks alive in the background and notify you when execution completes.</string>
+    <string name="settings_authorize_notifications_button">Enable Notifications</string>
     <string name="settings_reinstall_confirm_title">Reinstall Linux Environment</string>
     <string name="settings_reinstall_confirm_button">Yes, Reinstall</string>
     <string name="settings_reinstall_confirm_message">Are you sure you want to reinstall the Linux environment?</string>
@@ -276,4 +281,17 @@
     <string name="tool_stopped_daemon">Stopped background process</string>
     <string name="scroll_to_bottom">Scroll to bottom</string>
     <string name="copied">Copied</string>
+
+    <!-- Notification & Background Service -->
+    <string name="onboarding_notification_access_title">Background Execution &amp; Notifications</string>
+    <string name="onboarding_notification_access_needed">Allow notifications so AgentX can run long tasks reliably in the background without being killed, and alert you when completed.</string>
+    <string name="onboarding_authorize_notifications_button">Enable Notifications</string>
+    <string name="notification_channel_execution_name">Agent Execution</string>
+    <string name="notification_channel_execution_desc">Shows live progress while the agent is executing tasks</string>
+    <string name="notification_channel_completion_name">Task Completion</string>
+    <string name="notification_channel_completion_desc">Alerts when an agent finishes executing a task</string>
+    <string name="notification_task_completed_title">Agent Task Completed</string>
+    <string name="notification_task_failed_title">Agent Task Failed</string>
+    <string name="notification_task_interrupted_title">Agent Task Stopped</string>
+    <string name="notification_agent_working">Agent is working...</string>
 </resources>

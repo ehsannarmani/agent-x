@@ -1,5 +1,11 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.onboarding.screens
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -31,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ehsannarmani.agentx.R
@@ -202,6 +209,13 @@ private fun LinuxSetupStep(
     onIntent: (OnboardingIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        onIntent(OnboardingIntent.NotificationPermissionChanged(isGranted))
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -264,6 +278,64 @@ private fun LinuxSetupStep(
                     PrimaryButton(
                         text = stringResource(R.string.settings_authorize_storage_button),
                         onClick = { onIntent(OnboardingIntent.RequestStoragePermission) },
+                        leadingIcon = AppIcons.Check,
+                        fullWidth = true
+                    )
+                }
+            }
+        }
+
+        // Background & Notification Permission Card
+        if (!state.hasNotificationPermission) {
+            AppCard(
+                borderColor = AppTheme.colors.primaryLight.copy(alpha = 0.5f),
+                backgroundColor = AppTheme.colors.primary.copy(alpha = 0.05f)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Info,
+                                contentDescription = null,
+                                tint = AppTheme.colors.primaryLight
+                            )
+                            Text(
+                                text = stringResource(R.string.onboarding_notification_access_title),
+                                style = AppTheme.typography.titleMedium,
+                                color = AppTheme.colors.textPrimary
+                            )
+                        }
+                        StatusBadge(
+                            text = stringResource(R.string.onboarding_action_required),
+                            type = StatusType.Info
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.onboarding_notification_access_needed),
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colors.textSecondary
+                    )
+
+                    PrimaryButton(
+                        text = stringResource(R.string.onboarding_authorize_notifications_button),
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                }
+                                context.startActivity(intent)
+                            }
+                        },
                         leadingIcon = AppIcons.Check,
                         fullWidth = true
                     )

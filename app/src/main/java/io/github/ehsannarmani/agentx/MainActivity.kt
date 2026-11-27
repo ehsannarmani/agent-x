@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
                                 androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
                                     onboardingViewModel.refreshStoragePermission()
+                                    onboardingViewModel.refreshNotificationPermission()
                                     onPauseOrDispose { }
                                 }
 
@@ -196,6 +197,7 @@ class MainActivity : ComponentActivity() {
                                 val configuredModels by settingsViewModel.configuredModels.collectAsStateWithLifecycle()
                                 val linuxRuntimeState by settingsViewModel.linuxRuntimeState.collectAsStateWithLifecycle()
                                 val hasStoragePermission by settingsViewModel.hasStoragePermission.collectAsStateWithLifecycle()
+                                val hasNotificationPermission by settingsViewModel.hasNotificationPermission.collectAsStateWithLifecycle()
                                 val context = androidx.compose.ui.platform.LocalContext.current
 
                                 androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
@@ -209,6 +211,7 @@ class MainActivity : ComponentActivity() {
                                     configuredModels = configuredModels,
                                     linuxRuntimeState = linuxRuntimeState,
                                     hasStoragePermission = hasStoragePermission,
+                                    hasNotificationPermission = hasNotificationPermission,
                                     onUpdateProviderConnection = { url, key, callback ->
                                         settingsViewModel.updateProviderConnection(url, key, callback)
                                     },
@@ -235,6 +238,15 @@ class MainActivity : ComponentActivity() {
                                         if (intent != null) {
                                             context.startActivity(intent)
                                         }
+                                    },
+                                    onOpenNotificationSettings = {
+                                        val intent = settingsViewModel.getNotificationSettingsIntent()
+                                        if (intent != null) {
+                                            context.startActivity(intent)
+                                        }
+                                    },
+                                    onUpdateNotificationPermission = { isGranted ->
+                                        settingsViewModel.updateNotificationPermission(isGranted)
                                     },
                                     onNavigateBack = { navController.popBackStack() }
                                 )

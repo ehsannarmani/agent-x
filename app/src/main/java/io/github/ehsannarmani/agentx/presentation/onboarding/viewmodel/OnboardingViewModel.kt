@@ -3,6 +3,7 @@
 import androidx.lifecycle.viewModelScope
 import io.github.ehsannarmani.agentx.core.linux.manager.LinuxRuntimeManager
 import io.github.ehsannarmani.agentx.core.linux.manager.RuntimeState
+import io.github.ehsannarmani.agentx.core.notification.AgentNotificationManager
 import io.github.ehsannarmani.agentx.core.utils.UrlUtils
 import io.github.ehsannarmani.agentx.core.workspace.StoragePermissionManager
 import io.github.ehsannarmani.agentx.domain.provider.model.ConnectionValidationResult
@@ -24,12 +25,14 @@ class OnboardingViewModel(
     private val discoverModelsUseCase: DiscoverModelsUseCase,
     private val saveProviderSetupUseCase: SaveProviderSetupUseCase,
     private val linuxRuntimeManager: LinuxRuntimeManager? = null,
-    private val storagePermissionManager: StoragePermissionManager? = null
+    private val storagePermissionManager: StoragePermissionManager? = null,
+    private val notificationManager: AgentNotificationManager? = null
 ) : BaseViewModel<OnboardingUiState, OnboardingIntent, OnboardingEffect>(OnboardingUiState()) {
 
     init {
         observeLinuxState()
         refreshStoragePermission()
+        refreshNotificationPermission()
     }
 
     private fun observeLinuxState() {
@@ -50,6 +53,13 @@ class OnboardingViewModel(
         val sp = storagePermissionManager ?: return
         updateState {
             copy(hasStoragePermission = sp.hasAllFilesAccess())
+        }
+    }
+
+    fun refreshNotificationPermission() {
+        val nm = notificationManager ?: return
+        updateState {
+            copy(hasNotificationPermission = nm.hasNotificationPermission())
         }
     }
 
@@ -81,6 +91,10 @@ class OnboardingViewModel(
                 }
             }
             is OnboardingIntent.CheckStoragePermission -> refreshStoragePermission()
+            is OnboardingIntent.CheckNotificationPermission -> refreshNotificationPermission()
+            is OnboardingIntent.NotificationPermissionChanged -> {
+                updateState { copy(hasNotificationPermission = intent.granted) }
+            }
             is OnboardingIntent.CompleteOnboarding -> handleCompleteOnboarding()
         }
     }
@@ -107,6 +121,7 @@ class OnboardingViewModel(
             OnboardingStep.MODEL_DISCOVERY -> {
                 if (currentState.selectedModelIds.isNotEmpty()) {
                     refreshStoragePermission()
+                    refreshNotificationPermission()
                     linuxRuntimeManager?.refreshState()
                     updateState { copy(currentStep = OnboardingStep.LINUX_SETUP) }
                 }

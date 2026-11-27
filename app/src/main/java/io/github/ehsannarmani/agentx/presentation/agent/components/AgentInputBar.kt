@@ -37,10 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.ehsannarmani.agentx.core.agent.context.ContextUsageSnapshot
-import compose.icons.TablerIcons
-import compose.icons.tablericons.ArrowLeft
-import compose.icons.tablericons.ArrowRight
-import compose.icons.tablericons.LetterF
 import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
@@ -278,7 +274,7 @@ fun AgentInputBar(
                             )
                         } else {
                             IconButton(
-                                icon = TablerIcons.ArrowRight,
+                                icon = AppIcons.ArrowRight,
                                 contentDescription = stringResource(R.string.agent_send_instruction),
                                 onClick = onSend,
                                 enabled = enabled && value.isNotBlank(),

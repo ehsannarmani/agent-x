@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -45,9 +47,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppDivider
@@ -192,125 +196,107 @@ fun CommandExecutionCard(
             }
         }
 
-        // Animated Expandable Details (Full Command + Output)
+        // Animated Expandable Details (Subtitle-style Output without Card Container)
         AnimatedVisibility(
             visible = activity.isExpanded,
             enter = expandVertically(tween(220)) + fadeIn(tween(180)),
             exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
         ) {
-            Surface(
+            val displayOutput = remember(activity.stdout, activity.stderr) {
+                if (activity.stdout.isNotBlank() && activity.stderr.isNotBlank()) {
+                    activity.stdout.trimEnd() + "\n" + activity.stderr.trimEnd()
+                } else {
+                    activity.stdout.ifBlank { activity.stderr }.trimEnd()
+                }
+            }
+
+            val verticalScrollState = rememberScrollState()
+            var userScrolledUp by remember { mutableStateOf(false) }
+
+            // Track if user manually scrolled up away from the bottom
+            LaunchedEffect(verticalScrollState.isScrollInProgress) {
+                if (verticalScrollState.isScrollInProgress) {
+                    val atBottom = verticalScrollState.value >= (verticalScrollState.maxValue - 24)
+                    userScrolledUp = !atBottom
+                }
+            }
+
+            // Always scroll to the latest logs upon measurement or when new logs arrive,
+            // unless the user has manually scrolled up to inspect earlier logs
+            LaunchedEffect(verticalScrollState.maxValue, displayOutput) {
+                if (verticalScrollState.maxValue > 0 && !userScrolledUp) {
+                    verticalScrollState.scrollTo(verticalScrollState.maxValue)
+                }
+            }
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 38.dp, top = 4.dp, bottom = 4.dp),
-                shape = AppTheme.shapes.medium,
-                color = AppTheme.colors.terminalBackground,
-                border = BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.borderSubtle)
+                    .padding(start = 38.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Full Command Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = AppTheme.spacing.md, end = AppTheme.spacing.xs, top = AppTheme.spacing.xs),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                // Full command subtitle row (clickable to copy)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AppTheme.shapes.extraSmall)
+                        .clickable {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Command", activity.command))
+                            isCommandCopied = true
+                        }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "$ ${activity.command}",
+                        style = AppTheme.typography.code.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = AppTheme.colors.primaryLight.copy(alpha = 0.85f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isCommandCopied) {
                         Text(
-                            text = stringResource(R.string.full_command_label),
-                            style = AppTheme.typography.overline,
-                            color = AppTheme.colors.textTertiary
-                        )
-                        IconButton(
-                            icon = if (isCommandCopied) AppIcons.Check else AppIcons.Copy,
-                            contentDescription = stringResource(R.string.copy_text),
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Command", activity.command))
-                                isCommandCopied = true
-                            },
-                            size = 28.dp,
-                            iconSize = 14.dp,
-                            tint = if (isCommandCopied) AppTheme.colors.success else AppTheme.colors.textTertiary
+                            text = stringResource(R.string.copied),
+                            style = AppTheme.typography.caption,
+                            color = AppTheme.colors.success
                         )
                     }
+                }
 
+                // Subtitle-style Output logs (bounded to max 300dp, auto-scrolling to newest lines)
+                if (displayOutput.isNotBlank()) {
                     SelectionContainer {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = AppTheme.spacing.md)
-                                .padding(bottom = AppTheme.spacing.sm)
-                                .horizontalScroll(rememberScrollState())
+                                .heightIn(max = 300.dp)
+                                .verticalScroll(verticalScrollState)
                         ) {
                             Text(
-                                text = "$ ${activity.command}",
-                                style = AppTheme.typography.code,
-                                color = AppTheme.colors.primaryLight
+                                text = displayOutput,
+                                style = AppTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                color = AppTheme.colors.textSecondary.copy(alpha = 0.75f)
                             )
                         }
                     }
-
-                    AppDivider(color = AppTheme.colors.borderSubtle)
-
-                    // Output Section
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(AppTheme.spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
-                    ) {
-                        if (activity.stdout.isNotBlank()) {
-                            SelectionContainer {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                ) {
-                                    Text(
-                                        text = activity.stdout.trimEnd(),
-                                        style = AppTheme.typography.terminalOutput,
-                                        color = AppTheme.colors.textPrimary
-                                    )
-                                }
-                            }
-                        }
-
-                        if (activity.stderr.isNotBlank()) {
-                            if (activity.stdout.isNotBlank()) {
-                                AppDivider(color = AppTheme.colors.borderSubtle)
-                            }
-                            Text(
-                                text = stringResource(R.string.terminal_stderr_label),
-                                style = AppTheme.typography.overline,
-                                color = AppTheme.colors.error
-                            )
-                            SelectionContainer {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                ) {
-                                    Text(
-                                        text = activity.stderr.trimEnd(),
-                                        style = AppTheme.typography.terminalOutput,
-                                        color = AppTheme.colors.error.copy(alpha = 0.9f)
-                                    )
-                                }
-                            }
-                        }
-
-                        if (activity.stdout.isBlank() && activity.stderr.isBlank()) {
-                            Text(
-                                text = if (activity.state == ToolCardState.RUNNING) {
-                                    stringResource(R.string.status_running)
-                                } else {
-                                    stringResource(R.string.terminal_no_output)
-                                },
-                                style = AppTheme.typography.caption,
-                                color = AppTheme.colors.textTertiary
-                            )
-                        }
-                    }
+                } else {
+                    Text(
+                        text = if (activity.state == ToolCardState.RUNNING) {
+                            stringResource(R.string.status_running)
+                        } else {
+                            stringResource(R.string.terminal_no_output)
+                        },
+                        style = AppTheme.typography.caption,
+                        color = AppTheme.colors.textTertiary.copy(alpha = 0.7f)
+                    )
                 }
             }
         }

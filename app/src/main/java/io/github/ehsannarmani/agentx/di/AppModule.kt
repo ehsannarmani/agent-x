@@ -23,6 +23,7 @@ import io.github.ehsannarmani.agentx.core.agent.tool.ToolRegistry
 import io.github.ehsannarmani.agentx.core.agent.tool.WriteFileTool
 import io.github.ehsannarmani.agentx.core.linux.daemon.DaemonProcessManager
 import io.github.ehsannarmani.agentx.core.linux.daemon.DefaultDaemonProcessManager
+import io.github.ehsannarmani.agentx.core.notification.AgentNotificationManager
 import io.github.ehsannarmani.agentx.data.agent.local.AppDatabase
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
 import io.github.ehsannarmani.agentx.data.agent.remote.OkHttpLLMClient
@@ -119,6 +120,7 @@ val appModule = module {
     // Local Storage & Security
     single { SecureCredentialStorage(androidContext()) }
     single { androidContext().appDataStore }
+    single { AgentNotificationManager(androidContext()) }
 
     // Provider Implementations
     single {
@@ -170,7 +172,8 @@ val appModule = module {
             discoverModelsUseCase = get(),
             saveProviderSetupUseCase = get(),
             linuxRuntimeManager = get(),
-            storagePermissionManager = get()
+            storagePermissionManager = get(),
+            notificationManager = get()
         )
     }
 
@@ -310,7 +313,8 @@ val appModule = module {
             providerRepository = get(),
             modelRepository = get(),
             json = get(),
-            llmClient = get()
+            llmClient = get(),
+            context = androidContext()
         )
     }
 
@@ -322,7 +326,8 @@ val appModule = module {
             linuxRuntimeManager = get(),
             storagePermissionManager = get(),
             validateConnectionUseCase = get(),
-            discoverModelsUseCase = get()
+            discoverModelsUseCase = get(),
+            notificationManager = get()
         )
     }
 }

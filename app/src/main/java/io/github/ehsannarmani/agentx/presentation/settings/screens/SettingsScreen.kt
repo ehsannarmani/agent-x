@@ -1,5 +1,9 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.settings.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +69,7 @@ fun SettingsScreen(
     configuredModels: List<ModelInfo>,
     linuxRuntimeState: RuntimeState,
     hasStoragePermission: Boolean,
+    hasNotificationPermission: Boolean = false,
     onUpdateProviderConnection: (baseUrl: String, apiKey: String, (Boolean, String?) -> Unit) -> Unit = { _, _, _ -> },
     onTestConnection: suspend (baseUrl: String, apiKey: String) -> ConnectionValidationResult = { _, _ -> ConnectionValidationResult.Failure("") },
     onDiscoverModels: suspend (baseUrl: String, apiKey: String) -> List<ModelInfo> = { _, _ -> emptyList() },
@@ -73,12 +78,23 @@ fun SettingsScreen(
     onSaveModels: (List<ModelInfo>, () -> Unit) -> Unit = { _, _ -> },
     onReinstallRuntime: () -> Unit,
     onOpenStorageSettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit = {},
+    onUpdateNotificationPermission: (Boolean) -> Unit = {},
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showReinstallConfirmSheet by remember { mutableStateOf(false) }
     var showEditConnectionSheet by remember { mutableStateOf(false) }
     var showManageModelsSheet by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        onUpdateNotificationPermission(isGranted)
+        if (!isGranted) {
+            onOpenNotificationSettings()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -298,6 +314,67 @@ fun SettingsScreen(
                             PrimaryButton(
                                 text = stringResource(R.string.settings_authorize_storage_button),
                                 onClick = onOpenStorageSettings,
+                                leadingIcon = AppIcons.Check,
+                                fullWidth = true
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Notifications Section
+            item(key = "section_notifications") {
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_notifications_title),
+                    subtitle = stringResource(R.string.settings_section_notifications_subtitle)
+                )
+            }
+
+            item(key = "card_notifications") {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Info,
+                                    contentDescription = null,
+                                    tint = AppTheme.colors.primary
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_notifications_title),
+                                    style = AppTheme.typography.titleMedium,
+                                    color = AppTheme.colors.textPrimary
+                                )
+                            }
+                            StatusBadge(
+                                text = if (hasNotificationPermission) stringResource(R.string.settings_status_authorized) else stringResource(R.string.settings_status_denied),
+                                type = if (hasNotificationPermission) StatusType.Success else StatusType.Warning
+                            )
+                        }
+
+                        Text(
+                            text = stringResource(R.string.settings_notifications_description),
+                            style = AppTheme.typography.bodySmall,
+                            color = AppTheme.colors.textSecondary
+                        )
+
+                        if (!hasNotificationPermission) {
+                            PrimaryButton(
+                                text = stringResource(R.string.settings_authorize_notifications_button),
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        onOpenNotificationSettings()
+                                    }
+                                },
                                 leadingIcon = AppIcons.Check,
                                 fullWidth = true
                             )

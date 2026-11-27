@@ -49,7 +49,8 @@ sealed interface MarkdownBlock {
 fun MarkdownContent(
     markdown: String,
     modifier: Modifier = Modifier,
-    isSelectable: Boolean = true
+    isSelectable: Boolean = true,
+    fillMaxWidth: Boolean = true
 ) {
     val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
     val context = LocalContext.current
@@ -62,7 +63,7 @@ fun MarkdownContent(
 
     val content = @Composable {
         Column(
-            modifier = modifier.fillMaxWidth(),
+            modifier = if (fillMaxWidth) modifier.fillMaxWidth() else modifier,
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
         ) {
             for (block in blocks) {
@@ -97,7 +98,7 @@ fun MarkdownContent(
                     is MarkdownBlock.BlockQuote -> {
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
                                 .padding(vertical = 2.dp)
                         ) {
                             Box(
@@ -121,7 +122,7 @@ fun MarkdownContent(
                     is MarkdownBlock.ListItem -> {
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
                                 .padding(vertical = 1.dp),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -139,7 +140,7 @@ fun MarkdownContent(
                                 text = annotated,
                                 style = AppTheme.typography.bodyMedium,
                                 color = primaryTextColor,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f, fill = fillMaxWidth)
                             )
                         }
                     }
