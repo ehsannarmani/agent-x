@@ -30,6 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 interface AgentEngine {
     val state: StateFlow<AgentState>
@@ -57,6 +61,7 @@ interface AgentEngine {
 
     fun approvePendingAction(toolCallId: String)
     fun rejectPendingAction(toolCallId: String, userReason: String? = null)
+    fun stopToolExecution(toolCallId: String) {}
     fun interrupt(reason: String = "Interrupted by user")
 }
 
@@ -79,6 +84,13 @@ class DefaultAgentEngine(
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var activeJob: Job? = null
+    private val activeToolCancels = ConcurrentHashMap<String, () -> Unit>()
+
+    @Volatile
+    private var activeRunToken: String? = null
+
+    @Volatile
+    private var interruptedByApi: Boolean = false
 
     private val _state = MutableStateFlow(AgentState.IDLE)
     override val state: StateFlow<AgentState> = _state.asStateFlow()
@@ -104,9 +116,16 @@ class DefaultAgentEngine(
         modelId: String,
         workspace: Workspace?
     ): Job {
+        val runToken = UUID.randomUUID().toString()
+        activeRunToken = runToken
+        interruptedByApi = false
+        activeToolCancels.values.forEach { runCatching { it() } }
+        activeToolCancels.clear()
         activeJob?.cancel()
+        _state.value = AgentState.PREPARING_REQUEST
+        _activeStreamingText.value = ""
         val job = scope.launch {
-            runAgentLoop(sessionId, userPrompt, config, modelId, workspace)
+            runAgentLoop(sessionId, userPrompt, config, modelId, workspace, runToken)
         }
         activeJob = job
         return job
@@ -128,7 +147,14 @@ class DefaultAgentEngine(
         }
     }
 
+    override fun stopToolExecution(toolCallId: String) {
+        activeToolCancels.remove(toolCallId)?.invoke()
+    }
+
     override fun interrupt(reason: String) {
+        interruptedByApi = true
+        activeToolCancels.values.forEach { runCatching { it() } }
+        activeToolCancels.clear()
         activeJob?.cancel()
         activeJob = null
         _state.value = AgentState.INTERRUPTED
@@ -144,7 +170,8 @@ class DefaultAgentEngine(
         userPrompt: String,
         config: ProviderConfig,
         modelId: String,
-        workspace: Workspace? = null
+        workspace: Workspace? = null,
+        runToken: String = activeRunToken ?: ""
     ) {
         _state.value = AgentState.PREPARING_REQUEST
         _activeStreamingText.value = ""
@@ -170,8 +197,14 @@ class DefaultAgentEngine(
             }
         }
 
-        // 1. Load existing session history or seed with system prompt
-        val history = sessionRepository.getMessagesForSessionSync(sessionId).toMutableList()
+        // 1. Load existing session history, heal any incomplete tool_calls from prior interrupts, or seed system prompt
+        val rawHistory = sessionRepository.getMessagesForSessionSync(sessionId)
+        val (sanitizedHistory, wasRepaired) = sanitizeToolCallHistory(rawHistory)
+        val history = sanitizedHistory.toMutableList()
+        if (wasRepaired) {
+            Timber.w("Repaired incomplete tool calls in session $sessionId history")
+            sessionRepository.replaceMessages(sessionId, history)
+        }
         if (history.isEmpty() || history.firstOrNull()?.role != "system") {
             val systemPrompt = systemPromptBuilder.buildSystemPrompt(
                 profile = activeProfile,
@@ -234,6 +267,14 @@ class DefaultAgentEngine(
                 }
 
                 // 3. Dispatch Streaming Request to LLM
+                // Ensure tool call/result pairing is strictly valid before sending to provider
+                val (validMessages, fixedBeforeSend) = sanitizeToolCallHistory(history)
+                if (fixedBeforeSend) {
+                    history.clear()
+                    history.addAll(validMessages)
+                    sessionRepository.replaceMessages(sessionId, history)
+                }
+
                 _state.value = AgentState.WAITING_FOR_MODEL
                 emitEvent(AgentEvent.ModelRequestStarted(turnIndex = turnCount, modelId = modelId))
 
@@ -360,9 +401,16 @@ class DefaultAgentEngine(
                                             isStderr = isStderr
                                         )
                                     )
+                                },
+                                onRegisterCancelCallback = { cancelCallback ->
+                                    activeToolCancels[toolCall.id] = cancelCallback
                                 }
                             )
-                            toolInstance.execute(fnArgs, executionContext)
+                            try {
+                                toolInstance.execute(fnArgs, executionContext)
+                            } finally {
+                                activeToolCancels.remove(toolCall.id)
+                            }
                         } else {
                             io.github.ehsannarmani.agentx.core.agent.tool.ToolExecutionResult.failure("Tool '$fnName' not found in registry.")
                         }
@@ -422,21 +470,43 @@ class DefaultAgentEngine(
             }
         } catch (c: CancellationException) {
             Timber.i("Agent execution cancelled")
-            _state.value = AgentState.INTERRUPTED
-            emitEvent(AgentEvent.AgentInterrupted("Operation cancelled by user"))
-            sessionRepository.updateSessionStatus(sessionId, "INTERRUPTED")
+            withContext(NonCancellable) {
+                val (repaired, modified) = sanitizeToolCallHistory(history)
+                if (modified) {
+                    history.clear()
+                    history.addAll(repaired)
+                    sessionRepository.replaceMessages(sessionId, history)
+                }
+                sessionRepository.updateSessionStatus(sessionId, "INTERRUPTED")
+            }
+            if (runToken == activeRunToken && !interruptedByApi) {
+                _state.value = AgentState.INTERRUPTED
+                emitEventSync(AgentEvent.AgentInterrupted("Operation cancelled by user"))
+            }
         } catch (t: Throwable) {
             Timber.e(t, "Agent loop failed with error")
-            _state.value = AgentState.FAILED
-            val errorMsg = t.localizedMessage ?: "Unknown execution error"
-            emitEvent(AgentEvent.AgentFailed(errorMsg))
-            sessionRepository.updateSessionStatus(sessionId, "FAILED")
+            withContext(NonCancellable) {
+                val (repaired, modified) = sanitizeToolCallHistory(history)
+                if (modified) {
+                    history.clear()
+                    history.addAll(repaired)
+                    sessionRepository.replaceMessages(sessionId, history)
+                }
+                sessionRepository.updateSessionStatus(sessionId, "FAILED")
+            }
+            if (runToken == activeRunToken) {
+                _state.value = AgentState.FAILED
+                val errorMsg = t.localizedMessage ?: "Unknown execution error"
+                emitEvent(AgentEvent.AgentFailed(errorMsg))
+            }
         } finally {
-            if (workspace != null) {
-                try {
-                    workspaceSyncManager.syncGuestToHost(workspace, rootfsDir)
-                } catch (e: Exception) {
-                    Timber.w(e, "Final syncGuestToHost failed for workspace: ${workspace.id}")
+            withContext(NonCancellable) {
+                if (workspace != null) {
+                    try {
+                        workspaceSyncManager.syncGuestToHost(workspace, rootfsDir)
+                    } catch (e: Exception) {
+                        Timber.w(e, "Final syncGuestToHost failed for workspace: ${workspace.id}")
+                    }
                 }
             }
         }
@@ -449,4 +519,56 @@ class DefaultAgentEngine(
     private fun emitEventSync(event: AgentEvent) {
         _events.tryEmit(event)
     }
+}
+
+/**
+ * Ensures every assistant message with non-empty [ChatMessageDto.toolCalls] is immediately
+ * followed by a matching `role = "tool"` message for each `toolCallId`, inserting synthetic
+ * interrupted tool responses for any missing calls and removing orphaned tool messages.
+ */
+internal fun sanitizeToolCallHistory(messages: List<ChatMessageDto>): Pair<List<ChatMessageDto>, Boolean> {
+    if (messages.isEmpty()) return messages to false
+    val result = mutableListOf<ChatMessageDto>()
+    var modified = false
+    var i = 0
+    while (i < messages.size) {
+        val msg = messages[i]
+        if (msg.role == "assistant" && !msg.toolCalls.isNullOrEmpty()) {
+            result.add(msg)
+            val expectedCallIds = msg.toolCalls.map { it.id }.toSet()
+            val seenCallIds = mutableSetOf<String>()
+            var j = i + 1
+            while (j < messages.size && messages[j].role == "tool") {
+                val toolMsg = messages[j]
+                val tcId = toolMsg.toolCallId
+                if (tcId != null && tcId in expectedCallIds && seenCallIds.add(tcId)) {
+                    result.add(toolMsg)
+                } else {
+                    modified = true
+                }
+                j++
+            }
+            for (tc in msg.toolCalls) {
+                if (tc.id !in seenCallIds) {
+                    result.add(
+                        ChatMessageDto(
+                            role = "tool",
+                            content = "Tool execution was interrupted before completing.",
+                            toolCallId = tc.id,
+                            name = tc.function.name
+                        )
+                    )
+                    modified = true
+                }
+            }
+            i = j
+        } else if (msg.role == "tool") {
+            modified = true
+            i++
+        } else {
+            result.add(msg)
+            i++
+        }
+    }
+    return result to modified
 }

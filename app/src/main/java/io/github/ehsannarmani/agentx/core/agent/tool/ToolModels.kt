@@ -34,7 +34,8 @@ data class ToolExecutionContext(
     val prootManager: ProotManager,
     val workspace: Workspace? = null,
     val onOutputChunk: ((chunk: String, isStderr: Boolean) -> Unit)? = null,
-    val daemonProcessManager: io.github.ehsannarmani.agentx.core.linux.daemon.DaemonProcessManager? = null
+    val daemonProcessManager: io.github.ehsannarmani.agentx.core.linux.daemon.DaemonProcessManager? = null,
+    val onRegisterCancelCallback: ((() -> Unit) -> Unit)? = null
 )
 
 data class ToolExecutionResult(

@@ -2,8 +2,8 @@
 
 import io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -20,7 +20,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 import java.io.InterruptedIOException
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.measureTimeMillis
 
 class RunCommandTool(
@@ -119,17 +119,25 @@ class RunCommandTool(
             val startTime = System.currentTimeMillis()
             val initialStdout = StringBuilder()
             val initialStderr = StringBuilder()
+            val stopRequested = AtomicBoolean(false)
+            var daemonProcess: Process? = null
 
             try {
                 val pb = ProcessBuilder(fullCommandList)
                 pb.directory(prootCmd.workingDirectory)
                 pb.environment().putAll(prootCmd.environment)
                 val process = pb.start()
+                daemonProcess = process
+
+                context.onRegisterCancelCallback?.invoke {
+                    stopRequested.set(true)
+                    process.destroyForcibly()
+                }
 
                 val stdReader = process.inputStream.bufferedReader()
                 val errReader = process.errorStream.bufferedReader()
 
-                while (System.currentTimeMillis() - startTime < startupWaitMs) {
+                while (System.currentTimeMillis() - startTime < startupWaitMs && !stopRequested.get()) {
                     while (stdReader.ready()) {
                         val line = stdReader.readLine() ?: break
                         initialStdout.append(line).append("\n")
@@ -143,7 +151,23 @@ class RunCommandTool(
                     if (!process.isAlive) {
                         break
                     }
-                    Thread.sleep(150)
+                    delay(100)
+                }
+
+                if (stopRequested.get()) {
+                    if (process.isAlive) process.destroyForcibly()
+                    val partial = buildString {
+                        if (initialStdout.isNotBlank()) append(initialStdout.toString().trimEnd()).append("\n")
+                        if (initialStderr.isNotBlank()) append(initialStderr.toString().trimEnd()).append("\n")
+                        append("[Command stopped by user]")
+                    }
+                    return@withContext ToolExecutionResult(
+                        success = false,
+                        output = partial,
+                        exitCode = 130,
+                        error = "Command stopped by user",
+                        durationMs = System.currentTimeMillis() - startTime
+                    )
                 }
 
                 while (stdReader.ready()) {
@@ -190,7 +214,11 @@ class RunCommandTool(
                     output = output.trim(),
                     durationMs = System.currentTimeMillis() - startTime
                 )
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                if (daemonProcess?.isAlive == true) daemonProcess.destroyForcibly()
+                throw c
             } catch (t: Throwable) {
+                if (daemonProcess?.isAlive == true) daemonProcess.destroyForcibly()
                 Timber.e(t, "Failed to launch background daemon")
                 return@withContext ToolExecutionResult.failure("Failed to launch background daemon: ${t.message}")
             }
@@ -202,6 +230,8 @@ class RunCommandTool(
         val stderrOutput = StringBuilder()
         var timedOut = false
         var isTruncated = false
+        val stopRequested = AtomicBoolean(false)
+        var runningProcess: Process? = null
 
         val duration = measureTimeMillis {
             try {
@@ -210,6 +240,12 @@ class RunCommandTool(
                 pb.environment().putAll(prootCmd.environment)
 
                 val process = pb.start()
+                runningProcess = process
+
+                context.onRegisterCancelCallback?.invoke {
+                    stopRequested.set(true)
+                    process.destroyForcibly()
+                }
 
                 val stdoutReader = Thread {
                     try {
@@ -264,21 +300,56 @@ class RunCommandTool(
                 stdoutReader.start()
                 stderrReader.start()
 
-                val finished = process.waitFor(timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                if (!finished) {
-                    process.destroyForcibly()
-                    timedOut = true
-                } else {
-                    exitCode = process.exitValue()
+                val waitStartMs = System.currentTimeMillis()
+                val timeoutMs = timeoutSeconds.toLong() * 1000L
+                while (process.isAlive && !stopRequested.get()) {
+                    if (System.currentTimeMillis() - waitStartMs >= timeoutMs) {
+                        process.destroyForcibly()
+                        timedOut = true
+                        break
+                    }
+                    delay(50)
                 }
 
-                stdoutReader.join(1000)
-                stderrReader.join(1000)
+                if (stopRequested.get() && process.isAlive) {
+                    process.destroyForcibly()
+                } else if (!timedOut && !stopRequested.get()) {
+                    exitCode = runCatching { process.exitValue() }.getOrNull()
+                }
 
+                stdoutReader.join(500)
+                stderrReader.join(500)
+
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                if (runningProcess?.isAlive == true) runningProcess?.destroyForcibly()
+                throw c
             } catch (t: Throwable) {
+                if (runningProcess?.isAlive == true) runningProcess?.destroyForcibly()
                 Timber.e(t, "Process execution failed")
                 return@withContext ToolExecutionResult.failure("Process execution failed: ${t.message}")
             }
+        }
+
+        if (stopRequested.get()) {
+            val stoppedOutput = buildString {
+                if (stdoutOutput.isNotEmpty()) {
+                    append(stdoutOutput.toString().trimEnd())
+                }
+                if (stderrOutput.isNotEmpty()) {
+                    if (isNotEmpty()) append("\n[stderr]:\n")
+                    append(stderrOutput.toString().trimEnd())
+                }
+                if (isNotEmpty()) append("\n")
+                append("[Command stopped by user]")
+            }
+            return@withContext ToolExecutionResult(
+                success = false,
+                output = stoppedOutput,
+                exitCode = 130,
+                error = "Command stopped by user",
+                durationMs = duration,
+                isTruncated = isTruncated
+            )
         }
 
         if (timedOut) {

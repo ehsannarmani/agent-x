@@ -4,31 +4,37 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenu
-import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenuItem
-import io.github.ehsannarmani.agentx.core.utils.PathUtils
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -44,34 +50,34 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ehsannarmani.agentx.R
 import io.github.ehsannarmani.agentx.core.agent.context.ContextUsageSnapshot
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
-import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.IndicatorState
-import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.StatusIndicator
 import io.github.ehsannarmani.agentx.core.designsystem.components.markdown.MarkdownContent
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenu
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppDropdownMenuItem
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppToolbar
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusBadge
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusType
-import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppCard
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
+import io.github.ehsannarmani.agentx.core.utils.PathUtils
 import io.github.ehsannarmani.agentx.presentation.agent.components.AgentInputBar
-import io.github.ehsannarmani.agentx.presentation.agent.components.AgentStatusCard
+import io.github.ehsannarmani.agentx.presentation.agent.components.AgentWorkingIndicator
 import io.github.ehsannarmani.agentx.presentation.agent.components.ApprovalCard
 import io.github.ehsannarmani.agentx.presentation.agent.components.CommandExecutionCard
-import io.github.ehsannarmani.agentx.presentation.agent.components.ContextUsageIndicator
 import io.github.ehsannarmani.agentx.presentation.agent.components.FileActivityCard
 import io.github.ehsannarmani.agentx.presentation.agent.components.ToolExecutionCard
 import io.github.ehsannarmani.agentx.presentation.agent.model.AgentEffect
@@ -98,13 +104,24 @@ fun AgentScreen(
     val coroutineScope = rememberCoroutineScope()
     var showConversationsMenu by remember { mutableStateOf(false) }
 
-    // Determine if user has scrolled away from the bottom
+    val reversedItems = remember(state.timelineItems) {
+        state.timelineItems.asReversed()
+    }
+
+    val lastTimelineItem = state.timelineItems.lastOrNull()
+    val isStreamingNonEmptyText = lastTimelineItem is TimelineItem.AssistantMessage &&
+        lastTimelineItem.isStreaming &&
+        lastTimelineItem.content.isNotBlank()
+    val hasActiveToolRow = (lastTimelineItem as? TimelineItem.CommandActivity)?.state == ToolCardState.RUNNING ||
+        (lastTimelineItem as? TimelineItem.FileActivity)?.state == ToolCardState.RUNNING ||
+        (lastTimelineItem as? TimelineItem.GenericToolActivity)?.state == ToolCardState.RUNNING
+    val showWorkingIndicator = state.isRunning && !isStreamingNonEmptyText && !hasActiveToolRow
+
+    // With reverseLayout = true, index 0 is anchored at the bottom.
+    // canScrollBackward is false when already anchored at the bottom.
     val isScrolledToBottom by remember {
         derivedStateOf {
-            val totalItems = listState.layoutInfo.totalItemsCount
-            if (totalItems == 0) return@derivedStateOf true
-            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisibleItem >= totalItems - 2
+            !listState.canScrollBackward
         }
     }
 
@@ -112,36 +129,12 @@ fun AgentScreen(
         effectFlow.collect { effect ->
             when (effect) {
                 is AgentEffect.ScrollToBottom -> {
-                    if (state.timelineItems.isNotEmpty() && state.isAutoScrollEnabled) {
-                        listState.animateScrollToItem(state.timelineItems.size - 1)
+                    if (state.timelineItems.isNotEmpty() || state.isRunning) {
+                        listState.animateScrollToItem(0)
                     }
                 }
                 is AgentEffect.ShowToast -> {}
             }
-        }
-    }
-
-    val imeInsets = WindowInsets.ime
-    val isImeVisible = imeInsets.getBottom(LocalDensity.current) > 0
-    LaunchedEffect(isImeVisible) {
-        if (isImeVisible && state.timelineItems.isNotEmpty()) {
-            listState.animateScrollToItem(state.timelineItems.size - 1)
-        }
-    }
-
-    // Auto-scroll when new timeline items arrive
-    LaunchedEffect(state.timelineItems.size) {
-        if (state.timelineItems.isNotEmpty() && state.isAutoScrollEnabled) {
-            listState.animateScrollToItem(state.timelineItems.size - 1)
-        }
-    }
-
-    // Auto-scroll while assistant response is streaming
-    val lastItem = state.timelineItems.lastOrNull()
-    val streamingContentLength = (lastItem as? TimelineItem.AssistantMessage)?.content?.length ?: 0
-    LaunchedEffect(streamingContentLength) {
-        if (streamingContentLength > 0 && state.isAutoScrollEnabled && isScrolledToBottom) {
-            listState.scrollToItem(state.timelineItems.size - 1)
         }
     }
 
@@ -270,25 +263,13 @@ fun AgentScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(vertical = 10.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Security Approval Card (Pinned if active)
-                if (state.activeApproval != null) {
-                    Box(modifier = Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.sm)) {
-                        ApprovalCard(
-                            approval = state.activeApproval,
-                            onApprove = { onIntent(AgentIntent.ApproveTool(state.activeApproval.toolCallId)) },
-                            onReject = { reason -> onIntent(AgentIntent.RejectTool(state.activeApproval.toolCallId, reason)) }
-                        )
-                    }
-                }
-
-                // Interactive Timeline
-                if (state.timelineItems.isEmpty()) {
+                // Interactive Reversed Chat Timeline (anchored to bottom)
+                if (state.timelineItems.isEmpty() && !state.isRunning) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .weight(1f)
                             .padding(AppTheme.spacing.xl),
                         contentAlignment = Alignment.Center
@@ -307,13 +288,13 @@ fun AgentScreen(
                                 text = stringResource(R.string.agent_autonomous_title),
                                 style = AppTheme.typography.titleMedium,
                                 color = AppTheme.colors.textPrimary,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                textAlign = TextAlign.Center
                             )
                             Text(
                                 text = stringResource(R.string.agent_autonomous_desc),
                                 style = AppTheme.typography.bodyMedium,
                                 color = AppTheme.colors.textSecondary,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = AppTheme.spacing.md)
                             )
                         }
@@ -321,14 +302,27 @@ fun AgentScreen(
                 } else {
                     LazyColumn(
                         state = listState,
+                        reverseLayout = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md),
+                        contentPadding = PaddingValues(
+                            horizontal = AppTheme.spacing.screenHorizontal,
+                            vertical = AppTheme.spacing.lg
+                        ),
                         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
                     ) {
+                        if (showWorkingIndicator) {
+                            item(key = "agent_working_indicator") {
+                                AgentWorkingIndicator(
+                                    agentState = state.agentState,
+                                    activeToolName = state.activeToolName
+                                )
+                            }
+                        }
+
                         items(
-                            items = state.timelineItems,
+                            items = reversedItems,
                             key = { it.id }
                         ) { item ->
                             when (item) {
@@ -341,7 +335,8 @@ fun AgentScreen(
                                 is TimelineItem.CommandActivity -> {
                                     CommandExecutionCard(
                                         activity = item,
-                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) }
+                                        onToggleExpand = { onIntent(AgentIntent.ToggleItemExpanded(item.id)) },
+                                        onStopCommand = { onIntent(AgentIntent.StopCommand(item.callId)) }
                                     )
                                 }
                                 is TimelineItem.FileActivity -> {
@@ -366,11 +361,27 @@ fun AgentScreen(
                         }
                     }
                 }
+
+                // Security Approval Card (Pinned above input bar if active)
+                if (state.activeApproval != null) {
+                    Box(
+                        modifier = Modifier.padding(
+                            horizontal = AppTheme.spacing.screenHorizontal,
+                            vertical = AppTheme.spacing.sm
+                        )
+                    ) {
+                        ApprovalCard(
+                            approval = state.activeApproval,
+                            onApprove = { onIntent(AgentIntent.ApproveTool(state.activeApproval.toolCallId)) },
+                            onReject = { reason -> onIntent(AgentIntent.RejectTool(state.activeApproval.toolCallId, reason)) }
+                        )
+                    }
+                }
             }
 
             // Scroll to Bottom Floating Action Button
             AnimatedVisibility(
-                visible = !isScrolledToBottom,
+                visible = !isScrolledToBottom && (state.timelineItems.isNotEmpty() || state.isRunning),
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
@@ -380,18 +391,17 @@ fun AgentScreen(
                 FloatingActionButton(
                     onClick = {
                         coroutineScope.launch {
-                            if (state.timelineItems.isNotEmpty()) {
-                                listState.animateScrollToItem(state.timelineItems.size - 1)
-                            }
+                            listState.animateScrollToItem(0)
                         }
                     },
                     containerColor = AppTheme.colors.surfaceElevated,
                     contentColor = AppTheme.colors.primary,
+                    shape = CircleShape,
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = AppIcons.ChevronDown,
-                        contentDescription = "Scroll to bottom",
+                        contentDescription = stringResource(R.string.scroll_to_bottom),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -412,49 +422,49 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
         }
     }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End
+        horizontalAlignment = Alignment.End
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.88f),
-            shape = AppTheme.shapes.medium,
-            color = AppTheme.colors.surfaceElevated,
-            border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.35f))
+            modifier = Modifier.widthIn(max = 310.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = AppTheme.colors.surfaceElevated
         ) {
-            Column(modifier = Modifier.padding(
-                horizontal = AppTheme.spacing.md,
-            ).padding(
-                top = AppTheme.spacing.xs,
-                bottom = AppTheme.spacing.sm+2.dp
-            )) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.role_user),
-                        style = AppTheme.typography.captionBold,
-                        color = AppTheme.colors.primary
-                    )
-                    IconButton(
-                        icon = if (isCopied) AppIcons.Check else AppIcons.Copy,
-                        contentDescription = stringResource(R.string.copy_text),
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_user_prompt), message.content))
-                            isCopied = true
-                        },
-                        size = 28.dp,
-                        iconSize = 14.dp,
-                        tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textSecondary
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
                 MarkdownContent(
                     markdown = message.content,
                     isSelectable = true
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .padding(top = 4.dp, end = 4.dp)
+                .clip(AppTheme.shapes.extraSmall)
+                .clickable {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_user_prompt), message.content))
+                    isCopied = true
+                }
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = if (isCopied) AppIcons.Check else AppIcons.Copy,
+                contentDescription = stringResource(R.string.copy_text),
+                modifier = Modifier.size(12.dp),
+                tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textTertiary
+            )
+            if (isCopied) {
+                Text(
+                    text = stringResource(R.string.copied),
+                    style = AppTheme.typography.caption,
+                    color = AppTheme.colors.success
                 )
             }
         }
@@ -473,66 +483,70 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
         }
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Start
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = AppTheme.shapes.medium,
-            color = AppTheme.colors.surfaceVariant.copy(alpha = 0.5f),
-            border = androidx.compose.foundation.BorderStroke(AppTheme.dimensions.borderThin, AppTheme.colors.codeBorder)
-        ) {
-            Column(modifier = Modifier
-                .padding(
-                    top = AppTheme.spacing.xs,
-                    bottom = AppTheme.spacing.sm+2.dp
-                )
-                .padding(horizontal = AppTheme.spacing.md)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.role_assistant),
-                            style = AppTheme.typography.captionBold,
-                            color = AppTheme.colors.primary
-                        )
-                        if (message.isStreaming) {
-                            StatusBadge(
-                                text = stringResource(R.string.agent_status_streaming_badge),
-                                type = StatusType.Info,
-                                leadingDot = true
-                            )
-                        }
-                    }
+        MarkdownContent(
+            markdown = message.content,
+            isSelectable = true
+        )
 
-                    IconButton(
-                        icon = if (isCopied) AppIcons.Check else AppIcons.Copy,
-                        contentDescription = stringResource(R.string.copy_text),
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_assistant_response), message.content))
-                            isCopied = true
-                        },
-                        size = 28.dp,
-                        iconSize = 14.dp,
-                        tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textSecondary
+        if (message.isStreaming) {
+            Spacer(modifier = Modifier.height(6.dp))
+            StreamingPulseDot()
+        } else if (message.content.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier
+                    .clip(AppTheme.shapes.extraSmall)
+                    .clickable {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_assistant_response), message.content))
+                        isCopied = true
+                    }
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = if (isCopied) AppIcons.Check else AppIcons.Copy,
+                    contentDescription = stringResource(R.string.copy_text),
+                    modifier = Modifier.size(13.dp),
+                    tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textTertiary
+                )
+                if (isCopied) {
+                    Text(
+                        text = stringResource(R.string.copied),
+                        style = AppTheme.typography.caption,
+                        color = AppTheme.colors.success
                     )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                MarkdownContent(
-                    markdown = message.content,
-                    isSelectable = true
-                )
             }
         }
     }
+}
+
+@Composable
+private fun StreamingPulseDot() {
+    val infiniteTransition = rememberInfiniteTransition(label = "streaming_dot")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "streaming_dot_alpha"
+    )
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .alpha(alpha)
+            .clip(CircleShape)
+            .background(AppTheme.colors.primaryLight)
+    )
 }
 
 @Composable
@@ -553,32 +567,34 @@ private fun CompactionNoticeItem(notice: TimelineItem.CompactionNotice) {
 
 @Composable
 private fun SystemNoticeItem(notice: TimelineItem.SystemNotice) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppTheme.shapes.small,
-        color = if (notice.isError) AppTheme.colors.error.copy(alpha = 0.15f) else AppTheme.colors.surfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (notice.isError) AppTheme.colors.error.copy(alpha = 0.5f) else AppTheme.colors.codeBorder
-        )
+    val accentColor = if (notice.isError) AppTheme.colors.error else AppTheme.colors.textTertiary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(AppTheme.spacing.sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = if (notice.isError) AppIcons.Error else AppIcons.Info,
-                contentDescription = null,
-                tint = if (notice.isError) AppTheme.colors.error else AppTheme.colors.textSecondary,
-                modifier = Modifier.size(AppTheme.dimensions.iconSm)
-            )
-            Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-            Text(
-                text = notice.message,
-                style = AppTheme.typography.bodySmall,
-                color = if (notice.isError) AppTheme.colors.error else AppTheme.colors.textSecondary
-            )
-        }
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = if (notice.isError) 0.8f else 0.45f))
+        )
+        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+        Icon(
+            imageVector = if (notice.isError) AppIcons.Error else AppIcons.Info,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(AppTheme.dimensions.iconSm)
+        )
+        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+        Text(
+            text = notice.message,
+            style = AppTheme.typography.bodySmall,
+            color = if (notice.isError) AppTheme.colors.error else AppTheme.colors.textSecondary
+        )
     }
 }
 
@@ -591,22 +607,28 @@ fun AgentScreenPreview() {
                 sessionId = "preview_1",
                 sessionTitle = "Python Math Script",
                 modelId = "gpt-4o",
-                agentState = AgentState.IDLE,
+                agentState = AgentState.EXECUTING_TOOL,
+                activeToolName = "run_command",
                 contextUsage = ContextUsageSnapshot(
                     estimatedTokens = 4200,
                     contextWindow = 128000
                 ),
                 timelineItems = listOf(
                     TimelineItem.UserMessage(id = "1", content = "Create a python script that tests primes."),
-                    TimelineItem.AssistantMessage(id = "2", content = "I will write prime.py and run it inside the Debian environment."),
-                    TimelineItem.CommandActivity(
+                    TimelineItem.AssistantMessage(id = "2", content = "I will write `prime.py` and run it inside the Debian environment."),
+                    TimelineItem.FileActivity(
                         id = "3",
+                        callId = "call_file_1",
+                        operation = FileOperationType.WRITE,
+                        path = "/root/workspace/prime.py",
+                        state = ToolCardState.SUCCESS,
+                        durationMs = 14
+                    ),
+                    TimelineItem.CommandActivity(
+                        id = "4",
                         callId = "call_1",
                         command = "python3 prime.py",
-                        state = ToolCardState.SUCCESS,
-                        exitCode = 0,
-                        stdout = "Is 97 prime? True",
-                        durationMs = 120
+                        state = ToolCardState.RUNNING
                     )
                 )
             ),

@@ -240,6 +240,7 @@
     <string name="status_success">Success</string>
     <string name="status_error">Error</string>
     <string name="status_running">Running</string>
+    <string name="status_stopped">Stopped</string>
     <string name="toggle_expand">Toggle expand</string>
     <string name="terminal_stdout_label">STANDARD OUTPUT</string>
     <string name="terminal_stderr_label">STANDARD ERROR</string>
@@ -247,4 +248,32 @@
     <string name="terminal_exit_code">Exit %1$d</string>
     <string name="tool_arguments_label">ARGUMENTS</string>
     <string name="tool_result_label">RESULT</string>
+
+    <!-- Claude-style Timeline Activity & Working Indicators -->
+    <string name="agent_working_indicator">Working…</string>
+    <string name="agent_compacting_indicator">Compacting conversation…</string>
+    <string name="agent_waiting_approval_indicator">Waiting for approval…</string>
+    <string name="command_running_title">Running Command</string>
+    <string name="command_ran_title">Ran Command</string>
+    <string name="command_failed_title">Command Failed</string>
+    <string name="command_stopped_title">Command Stopped</string>
+    <string name="command_pending_title">Command Pending</string>
+    <string name="command_approval_title">Approval Required</string>
+    <string name="full_command_label">COMMAND</string>
+    <string name="stop_command">Stop</string>
+    <string name="file_analyzing_single">Analyzing file</string>
+    <string name="file_analyzed_single">Analyzed file</string>
+    <string name="file_analyzing_plural">Analyzing files</string>
+    <string name="file_analyzed_plural">Analyzed files</string>
+    <string name="file_writing_single">Writing file</string>
+    <string name="file_wrote_single">Wrote file</string>
+    <string name="file_failed_read">Failed to read file</string>
+    <string name="file_failed_write">Failed to write file</string>
+    <string name="file_failed_list">Failed to list files</string>
+    <string name="file_failed_search">Failed to search files</string>
+    <string name="file_stopped">Stopped</string>
+    <string name="tool_stopping_daemon">Stopping background process</string>
+    <string name="tool_stopped_daemon">Stopped background process</string>
+    <string name="scroll_to_bottom">Scroll to bottom</string>
+    <string name="copied">Copied</string>
 </resources>
