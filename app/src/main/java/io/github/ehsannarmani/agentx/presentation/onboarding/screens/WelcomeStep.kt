@@ -1,13 +1,6 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.onboarding.screens
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
@@ -47,10 +39,8 @@ import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.Primar
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
+import io.github.ehsannarmani.agentx.presentation.onboarding.components.OnboardingBackgroundPattern
+import io.github.ehsannarmani.agentx.presentation.onboarding.components.OnboardingPatternStyle
 
 @Composable
 fun WelcomeStep(
@@ -68,7 +58,8 @@ fun WelcomeStep(
                 containerPositionInRoot = coords.positionInRoot()
             }
     ) {
-        WelcomeBackgroundPattern(
+        OnboardingBackgroundPattern(
+            style = OnboardingPatternStyle.WELCOME,
             focalCenter = emblemCenter,
             modifier = Modifier.fillMaxSize()
         )
@@ -185,142 +176,6 @@ private fun WelcomeHeroEmblem(modifier: Modifier = Modifier) {
                 modifier = Modifier.size(36.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun WelcomeBackgroundPattern(
-    focalCenter: Offset?,
-    modifier: Modifier = Modifier
-) {
-    val primaryColor = AppTheme.colors.primary
-    val primaryLightColor = AppTheme.colors.primaryLight
-    val accentCyan = AppTheme.colors.accentCyan
-    val gridDotColor = AppTheme.colors.textTertiary
-    val isDark = AppTheme.colors.isDark
-
-    val infiniteTransition = rememberInfiniteTransition(label = "welcome_pattern_orbit")
-    val orbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 28000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbit_angle"
-    )
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
-
-    Canvas(modifier = modifier) {
-        val center = focalCenter ?: Offset(size.width * 0.5f, size.height * 0.34f)
-        val maxFadeRadius = size.minDimension * 0.78f
-
-        // 1. Subtle architectural dot-matrix & macro crosshairs fading away from focal center
-        val spacing = 24.dp.toPx()
-        val dotRadius = 1.1.dp.toPx()
-        val crossArm = 2.6.dp.toPx()
-        val strokeWidth = 0.9.dp.toPx()
-
-        val cols = (size.width / spacing).toInt() + 1
-        val rows = (size.height / spacing).toInt() + 1
-        val startX = (size.width - (cols - 1) * spacing) * 0.5f
-        val startY = (size.height - (rows - 1) * spacing) * 0.5f
-
-        for (row in 0 until rows) {
-            val y = startY + row * spacing
-            for (col in 0 until cols) {
-                val x = startX + col * spacing
-                val dist = hypot(x - center.x, y - center.y)
-                val normalized = (1f - (dist / maxFadeRadius)).coerceIn(0f, 1f)
-                val falloff = normalized * normalized
-                if (falloff <= 0.01f) continue
-
-                val isCrosshair = (row % 4 == 0) && (col % 4 == 0)
-                if (isCrosshair) {
-                    val crossAlpha = (if (isDark) 0.26f else 0.22f) * falloff
-                    drawLine(
-                        color = primaryColor.copy(alpha = crossAlpha),
-                        start = Offset(x - crossArm, y),
-                        end = Offset(x + crossArm, y),
-                        strokeWidth = strokeWidth
-                    )
-                    drawLine(
-                        color = primaryColor.copy(alpha = crossAlpha),
-                        start = Offset(x, y - crossArm),
-                        end = Offset(x, y + crossArm),
-                        strokeWidth = strokeWidth
-                    )
-                } else {
-                    val dotAlpha = (if (isDark) 0.22f else 0.16f) * falloff
-                    drawCircle(
-                        color = gridDotColor.copy(alpha = dotAlpha),
-                        radius = dotRadius,
-                        center = Offset(x, y)
-                    )
-                }
-            }
-        }
-
-        // 2. Soft radial ambient glow behind hero emblem
-        val glowRadius = size.minDimension * 0.65f * pulse
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    primaryColor.copy(alpha = if (isDark) 0.18f else 0.10f),
-                    accentCyan.copy(alpha = if (isDark) 0.06f else 0.04f),
-                    Color.Transparent
-                ),
-                center = center,
-                radius = glowRadius
-            ),
-            radius = glowRadius,
-            center = center
-        )
-
-        // 3. Thin concentric orbital rings & orbiting nodes
-        val innerRingRadius = 86.dp.toPx()
-        val outerRingRadius = 136.dp.toPx()
-        val ringStroke = 0.8.dp.toPx()
-
-        drawCircle(
-            color = primaryLightColor.copy(alpha = if (isDark) 0.14f else 0.12f),
-            radius = innerRingRadius,
-            center = center,
-            style = Stroke(width = ringStroke)
-        )
-        drawCircle(
-            color = primaryColor.copy(alpha = if (isDark) 0.09f else 0.08f),
-            radius = outerRingRadius,
-            center = center,
-            style = Stroke(width = ringStroke)
-        )
-
-        val node1 = Offset(
-            x = center.x + outerRingRadius * cos(orbitAngle),
-            y = center.y + outerRingRadius * sin(orbitAngle)
-        )
-        val node2 = Offset(
-            x = center.x + innerRingRadius * cos(-orbitAngle * 1.4f + 1.2f),
-            y = center.y + innerRingRadius * sin(-orbitAngle * 1.4f + 1.2f)
-        )
-        drawCircle(
-            color = accentCyan.copy(alpha = 0.55f),
-            radius = 2.5.dp.toPx(),
-            center = node1
-        )
-        drawCircle(
-            color = primaryLightColor.copy(alpha = 0.6f),
-            radius = 2.dp.toPx(),
-            center = node2
-        )
     }
 }
 

@@ -64,6 +64,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import io.github.ehsannarmani.agentx.domain.provider.model.ModelInfo
+import io.github.ehsannarmani.agentx.presentation.onboarding.components.OnboardingBackgroundPattern
+import io.github.ehsannarmani.agentx.presentation.onboarding.components.OnboardingPatternStyle
 
 @Composable
 fun OnboardingScreen(
@@ -219,13 +221,23 @@ private fun LinuxSetupStep(
         onIntent(OnboardingIntent.NotificationPermissionChanged(isGranted))
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.xl)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
+            .background(AppTheme.colors.background)
     ) {
+        OnboardingBackgroundPattern(
+            style = OnboardingPatternStyle.SUBTLE_CORNER,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.xl)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
+        ) {
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             Text(
                 text = stringResource(R.string.onboarding_linux_setup_title),
@@ -437,6 +449,7 @@ private fun LinuxSetupStep(
                     }
                 }
             }
+        }
         }
     }
 }

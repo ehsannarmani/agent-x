@@ -1,7 +1,9 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.onboarding.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +37,8 @@ import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.Secti
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
+import io.github.ehsannarmani.agentx.presentation.onboarding.components.OnboardingBackgroundPattern
+import io.github.ehsannarmani.agentx.presentation.onboarding.components.OnboardingPatternStyle
 
 @Composable
 fun ProviderConfigStep(
@@ -51,13 +55,23 @@ fun ProviderConfigStep(
     onToggleApiKeyVisibility: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
+            .background(AppTheme.colors.background)
     ) {
+        OnboardingBackgroundPattern(
+            style = OnboardingPatternStyle.SUBTLE_CORNER,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AppTheme.spacing.screenHorizontal, vertical = AppTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.lg)
+        ) {
         SectionHeader(
             title = stringResource(R.string.onboarding_provider_config_title),
             subtitle = stringResource(R.string.onboarding_provider_config_subtitle)
@@ -158,6 +172,7 @@ fun ProviderConfigStep(
                     color = AppTheme.colors.textPrimary
                 )
             }
+        }
         }
     }
 }
