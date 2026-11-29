@@ -147,8 +147,8 @@ fun UserMessageItemPreview() {
             )
             UserMessageItem(
                 message = TimelineItem.UserMessage(
-                    id = "msg_2",
-                    content = "سلام این یک matn تستی است"
+                    id = "msg_3",
+                    content = "سلام این یک matn تست هست"
                 )
             )
         }

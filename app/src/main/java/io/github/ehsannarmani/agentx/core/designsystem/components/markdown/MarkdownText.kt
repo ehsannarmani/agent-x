@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -32,11 +34,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.CodeBlock
 import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppDivider
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
+import io.github.ehsannarmani.agentx.core.utils.BidiUtils
 
 sealed interface MarkdownBlock {
     data class Paragraph(val text: String) : MarkdownBlock
@@ -71,79 +76,107 @@ fun MarkdownContent(
             for (block in blocks) {
                 when (block) {
                     is MarkdownBlock.Heading -> {
-                        val style = when (block.level) {
-                            1 -> AppTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, color = primaryColor)
-                            2 -> AppTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = primaryTextColor)
-                            else -> AppTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = primaryTextColor)
-                        }
-                        val annotated = remember(block.text, style.color, primaryLightColor) {
-                            buildInlineMarkdown(block.text, style.color, primaryLightColor, primaryLightColor, uriHandler)
-                        }
-                        Text(
-                            text = annotated,
-                            style = style,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                        )
-                    }
-
-                    is MarkdownBlock.CodeBlock -> {
-                        CodeBlock(
-                            code = block.code,
-                            language = block.language?.ifBlank { null },
-                            onCopy = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Code", block.code))
-                            }
-                        )
-                    }
-
-                    is MarkdownBlock.BlockQuote -> {
-                        Row(
-                            modifier = Modifier
-                                .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
-                                .padding(vertical = 2.dp)
+                        val isRtl = remember(block.text) { BidiUtils.isRtl(block.text) }
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides (if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                .width(3.dp)
-                                .height(24.dp)
-                                .background(primaryColor, AppTheme.shapes.small)
-                            )
-                            Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
-                            val annotated = remember(block.text, secondaryTextColor, primaryLightColor) {
-                                buildInlineMarkdown(block.text, secondaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
+                            val style = when (block.level) {
+                                1 -> AppTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, color = primaryColor)
+                                2 -> AppTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = primaryTextColor)
+                                else -> AppTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = primaryTextColor)
+                            }
+                            val annotated = remember(block.text, style.color, primaryLightColor) {
+                                buildInlineMarkdown(block.text, style.color, primaryLightColor, primaryLightColor, uriHandler)
                             }
                             Text(
                                 text = annotated,
-                                style = AppTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                                color = secondaryTextColor
+                                style = style.copy(textDirection = if (isRtl) TextDirection.Rtl else TextDirection.ContentOrLtr),
+                                modifier = Modifier
+                                    .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
+                                    .padding(top = 4.dp, bottom = 2.dp)
                             )
+                        }
+                    }
+
+                    is MarkdownBlock.CodeBlock -> {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            CodeBlock(
+                                code = block.code,
+                                language = block.language?.ifBlank { null },
+                                onCopy = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Code", block.code))
+                                }
+                            )
+                        }
+                    }
+
+                    is MarkdownBlock.BlockQuote -> {
+                        val isRtl = remember(block.text) { BidiUtils.isRtl(block.text) }
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides (if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .height(24.dp)
+                                        .background(primaryColor, AppTheme.shapes.small)
+                                )
+                                Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+                                val annotated = remember(block.text, secondaryTextColor, primaryLightColor) {
+                                    buildInlineMarkdown(block.text, secondaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
+                                }
+                                Text(
+                                    text = annotated,
+                                    style = AppTheme.typography.bodyMedium.copy(
+                                        fontStyle = FontStyle.Italic,
+                                        textDirection = if (isRtl) TextDirection.Rtl else TextDirection.ContentOrLtr
+                                    ),
+                                    color = secondaryTextColor,
+                                    modifier = Modifier.weight(1f, fill = fillMaxWidth)
+                                )
+                            }
                         }
                     }
 
                     is MarkdownBlock.ListItem -> {
-                        Row(
-                            modifier = Modifier
-                                .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
-                                .padding(vertical = 1.dp),
-                            verticalAlignment = Alignment.Top
+                        val isRtl = remember(block.text) { BidiUtils.isRtl(block.text) }
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides (if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr)
                         ) {
-                            val bulletText = if (block.index != null) "${block.index}. " else "• "
-                            Text(
-                                text = bulletText,
-                                style = AppTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = primaryLightColor,
-                                modifier = Modifier.padding(start = 4.dp, end = 4.dp)
-                            )
-                            val annotated = remember(block.text, primaryTextColor, primaryLightColor) {
-                                buildInlineMarkdown(block.text, primaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
+                            Row(
+                                modifier = Modifier
+                                    .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
+                                    .padding(vertical = 1.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                val bulletText = if (block.index != null) "${block.index}. " else "• "
+                                Text(
+                                    text = bulletText,
+                                    style = AppTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        textDirection = if (isRtl) TextDirection.Rtl else TextDirection.ContentOrLtr
+                                    ),
+                                    color = primaryLightColor,
+                                    modifier = Modifier.padding(start = 4.dp, end = 4.dp)
+                                )
+                                val annotated = remember(block.text, primaryTextColor, primaryLightColor) {
+                                    buildInlineMarkdown(block.text, primaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
+                                }
+                                Text(
+                                    text = annotated,
+                                    style = AppTheme.typography.bodyMedium.copy(
+                                        textDirection = if (isRtl) TextDirection.Rtl else TextDirection.ContentOrLtr
+                                    ),
+                                    color = primaryTextColor,
+                                    modifier = Modifier.weight(1f, fill = fillMaxWidth)
+                                )
                             }
-                            Text(
-                                text = annotated,
-                                style = AppTheme.typography.bodyMedium,
-                                color = primaryTextColor,
-                                modifier = Modifier.weight(1f, fill = fillMaxWidth)
-                            )
                         }
                     }
 
@@ -152,14 +185,22 @@ fun MarkdownContent(
                     }
 
                     is MarkdownBlock.Paragraph -> {
-                        val annotated = remember(block.text, primaryTextColor, primaryLightColor) {
-                            buildInlineMarkdown(block.text, primaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
+                        val isRtl = remember(block.text) { BidiUtils.isRtl(block.text) }
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides (if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr)
+                        ) {
+                            val annotated = remember(block.text, primaryTextColor, primaryLightColor) {
+                                buildInlineMarkdown(block.text, primaryTextColor, primaryLightColor, primaryLightColor, uriHandler)
+                            }
+                            Text(
+                                text = annotated,
+                                style = AppTheme.typography.bodyMedium.copy(
+                                    textDirection = if (isRtl) TextDirection.Rtl else TextDirection.ContentOrLtr
+                                ),
+                                color = primaryTextColor,
+                                modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier
+                            )
                         }
-                        Text(
-                            text = annotated,
-                            style = AppTheme.typography.bodyMedium,
-                            color = primaryTextColor
-                        )
                     }
                 }
             }

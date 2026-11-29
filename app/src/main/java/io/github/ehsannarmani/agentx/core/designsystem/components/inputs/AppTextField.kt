@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,14 +35,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.icons.AppIcons
 import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
+import io.github.ehsannarmani.agentx.core.utils.BidiUtils
 
 @Composable
 fun AppTextField(
@@ -116,11 +121,14 @@ fun AppTextField(
                 Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
             }
 
+            val isRtl = remember(value) { BidiUtils.isRtl(value) }
+            val textLayoutDir = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .padding(vertical = 2.dp),
-                contentAlignment = Alignment.CenterStart
+                contentAlignment = if (isRtl && value.isNotEmpty()) Alignment.CenterEnd else Alignment.CenterStart
             ) {
                 if (value.isEmpty() && placeholder != null) {
                     Text(
@@ -130,27 +138,30 @@ fun AppTextField(
                     )
                 }
 
-                BasicTextField(
-                    value = value,
-                    onValueChange = {
-                        if (maxLength == null || it.length <= maxLength) {
-                            onValueChange(it)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = enabled,
-                    readOnly = readOnly,
-                    singleLine = singleLine,
-                    maxLines = maxLines,
-                    textStyle = AppTheme.typography.bodyMedium.copy(
-                        color = if (enabled) AppTheme.colors.textPrimary else AppTheme.colors.disabled
-                    ),
-                    cursorBrush = SolidColor(AppTheme.colors.primary),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    visualTransformation = visualTransformation,
-                    interactionSource = interactionSource
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides textLayoutDir) {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = {
+                            if (maxLength == null || it.length <= maxLength) {
+                                onValueChange(it)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = enabled,
+                        readOnly = readOnly,
+                        singleLine = singleLine,
+                        maxLines = maxLines,
+                        textStyle = AppTheme.typography.bodyMedium.copy(
+                            color = if (enabled) AppTheme.colors.textPrimary else AppTheme.colors.disabled,
+                            textDirection = if (isRtl) TextDirection.Rtl else TextDirection.ContentOrLtr
+                        ),
+                        cursorBrush = SolidColor(AppTheme.colors.primary),
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions,
+                        visualTransformation = visualTransformation,
+                        interactionSource = interactionSource
+                    )
+                }
             }
 
             if (trailingIcon != null) {
