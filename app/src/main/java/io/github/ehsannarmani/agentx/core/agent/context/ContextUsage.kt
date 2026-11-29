@@ -10,7 +10,9 @@ data class ContextUsageSnapshot(
     val reservedOutputTokens: Int = 4096,
     val usableBudget: Int = (contextWindow - reservedOutputTokens).coerceAtLeast(1024),
     val usedPercentage: Float = (estimatedTokens.toFloat() / contextWindow.toFloat()).coerceIn(0f, 1f),
-    val requiresCompaction: Boolean = estimatedTokens >= (usableBudget * 0.75f),
+    val triggerThreshold: Int = (usableBudget * 0.75f).toInt(),
+    val targetBudget: Int = (usableBudget * 0.30f).toInt(),
+    val requiresCompaction: Boolean = estimatedTokens >= triggerThreshold,
     val isReportedUsage: Boolean = false
 )
 

@@ -238,6 +238,8 @@ class DefaultAgentEngine(
         val toolDefinitions = toolRegistry.getToolDefinitionsDto()
         var turnCount = 0
         var taskCompleted = false
+        var consecutiveIneffectiveCompactions = 0
+        var compactionCooldownTurns = 0
 
         try {
             while (!taskCompleted) {
@@ -254,16 +256,20 @@ class DefaultAgentEngine(
                 )
                 _contextUsage.value = snapshot
 
-                if (snapshot.requiresCompaction) {
+                if (compactionCooldownTurns > 0) {
+                    compactionCooldownTurns--
+                }
+
+                if (snapshot.requiresCompaction && compactionCooldownTurns == 0) {
                     _state.value = AgentState.COMPACTING_CONTEXT
-                    emitEvent(AgentEvent.ContextCompactionStarted("Usage reached ${snapshot.usedPercentage * 100}% of window"))
+                    emitEvent(AgentEvent.ContextCompactionStarted("Usage reached ${(snapshot.usedPercentage * 100).toInt()}% of window"))
 
                     val compactionResult = contextCompressor.compactContext(
                         messages = history,
                         config = config,
                         modelId = modelId,
                         tokenEstimator = tokenEstimator,
-                        targetTokenBudget = snapshot.usableBudget
+                        targetTokenBudget = snapshot.targetBudget
                     )
 
                     if (compactionResult.turnsCompactedCount > 0) {
@@ -276,6 +282,25 @@ class DefaultAgentEngine(
                                 tokenReduction = compactionResult.originalTokens - compactionResult.compactedTokens
                             )
                         )
+
+                        // Evaluate compaction effectiveness (Anti-Thrashing)
+                        val postCompactionTokens = tokenEstimator.estimateTotalRequestTokens(
+                            messages = history,
+                            tools = toolDefinitions
+                        )
+                        if (postCompactionTokens >= snapshot.triggerThreshold) {
+                            consecutiveIneffectiveCompactions++
+                            Timber.w("Compaction did not bring tokens below trigger ($postCompactionTokens >= ${snapshot.triggerThreshold}). Streak: $consecutiveIneffectiveCompactions")
+                            if (consecutiveIneffectiveCompactions >= 2) {
+                                compactionCooldownTurns = 2
+                                Timber.w("Anti-thrashing: Compaction circuit tripped, cooling down for 2 turns")
+                            }
+                        } else {
+                            consecutiveIneffectiveCompactions = 0
+                        }
+                    } else {
+                        // Not enough compressible messages, cool down for 1 turn
+                        compactionCooldownTurns = 1
                     }
                 }
 
