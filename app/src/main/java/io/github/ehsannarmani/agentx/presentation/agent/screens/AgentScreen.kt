@@ -622,38 +622,39 @@ fun AgentScreenPreview() {
                     ),
                     TimelineItem.AssistantMessage(
                         id = "2",
-                        content = "I will create `index.html` and `styles.css`, start a local server, and open the live preview."
+                        content = "I will scaffold `index.html`, update `styles.css`, and launch the live preview."
                     ),
                     TimelineItem.FileActivity(
                         id = "3",
                         callId = "call_file_1",
                         operation = FileOperationType.WRITE,
-                        path = "/workspace/index.html",
-                        state = ToolCardState.SUCCESS,
-                        durationMs = 18,
-                        linesAdded = 48
-                    ),
-                    TimelineItem.FileActivity(
-                        id = "4",
-                        callId = "call_file_2",
-                        operation = FileOperationType.WRITE,
                         path = "/workspace/styles.css",
                         state = ToolCardState.SUCCESS,
-                        durationMs = 12,
-                        linesAdded = 84
+                        durationMs = 14,
+                        linesAdded = 2,
+                        linesDeleted = 1,
+                        diffContent = """
+                            @@ -12,4 +12,5 @@
+                             .hero-card {
+                            -  border: 1px solid #334155;
+                            +  border: 1px solid #38bdf8;
+                            +  box-shadow: 0 0 24px #3b82f626;
+                             }
+                        """.trimIndent(),
+                        isExpanded = true
                     ),
                     TimelineItem.CommandActivity(
-                        id = "5",
+                        id = "4",
                         callId = "call_cmd_1",
                         command = "python3 -m http.server 8080",
                         state = ToolCardState.SUCCESS,
                         exitCode = 0,
                         stdout = "Serving HTTP on 0.0.0.0 port 8080 (http://localhost:8080/) ...",
                         durationMs = 210,
-                        isExpanded = true
+                        isExpanded = false
                     ),
                     TimelineItem.GenericToolActivity(
-                        id = "6",
+                        id = "5",
                         callId = "call_url_1",
                         toolName = "open_url",
                         arguments = "{\"url\":\"http://localhost:8080\"}",
@@ -662,7 +663,7 @@ fun AgentScreenPreview() {
                         durationMs = 9
                     ),
                     TimelineItem.AssistantMessage(
-                        id = "7",
+                        id = "6",
                         content = "Your portfolio site is now live at `http://localhost:8080` and opened in your mobile browser!"
                     )
                 )
