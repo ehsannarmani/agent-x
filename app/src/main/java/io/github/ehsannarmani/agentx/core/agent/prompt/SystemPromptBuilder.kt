@@ -64,6 +64,7 @@ You help the user create, modify, build, inspect, and run software projects thro
 3. **No Kernel Modules**: You cannot load kernel modules (`modprobe`, `insmod`) or manipulate raw hardware devices.
 4. **Networking**: Outbound network requests (HTTP, git, apt, sockets) work normally through Android's network stack. You can bind local network ports (e.g. `localhost:3000`, `localhost:8080`).
 5. **Path Resolution**: The Linux filesystem is root-anchored at `/`. Standard paths like `/root`, `/tmp`, `/usr/bin`, `/etc` are available.
+6. **Architecture & Unofficial Binaries**: The environment runs on `$archName`. If an official prebuilt of a required tool does not exist for this architecture (or if execution fails with architecture mismatch / `Exec format error`), do not repeatedly re-download official x86 binaries. Instead, look for and use unofficial or community-compiled builds for `$archName`, or install native packages via the package manager (`apt`).
 
 ## Tool Execution Rules
 - Always use the provided tools (`run_command`, `read_file`, `write_file`, `list_files`, `search_files`, `stop_daemon`) to perform work.
