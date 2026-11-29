@@ -3,6 +3,8 @@
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ehsannarmani.agentx.core.agent.context.DefaultModelCapabilityRegistry
+import io.github.ehsannarmani.agentx.core.agent.context.ModelCapabilityRegistry
 import io.github.ehsannarmani.agentx.core.linux.manager.LinuxRuntimeManager
 import io.github.ehsannarmani.agentx.core.linux.manager.RuntimeState
 import io.github.ehsannarmani.agentx.core.notification.AgentNotificationManager
@@ -37,7 +39,8 @@ class SettingsViewModel(
     private val storagePermissionManager: StoragePermissionManager,
     private val validateConnectionUseCase: ValidateConnectionUseCase,
     private val discoverModelsUseCase: DiscoverModelsUseCase,
-    private val notificationManager: AgentNotificationManager? = null
+    private val notificationManager: AgentNotificationManager? = null,
+    private val modelCapabilityRegistry: ModelCapabilityRegistry = DefaultModelCapabilityRegistry()
 ) : ViewModel() {
 
     val activeProviderConfig: StateFlow<ProviderConfig?> = providerRepository.getActiveProviderConfig()
@@ -158,7 +161,19 @@ class SettingsViewModel(
         return runCatching { discoverModelsUseCase(config) }.getOrDefault(emptyList())
     }
 
-    fun addCustomModel(modelId: String, onComplete: (Boolean) -> Unit) {
+    fun detectDefaultContextWindow(modelId: String): Int {
+        return modelCapabilityRegistry.detectDefaultContextWindow(modelId)
+    }
+
+    fun getModelContextWindow(model: ModelInfo): Int {
+        return model.contextWindow ?: modelCapabilityRegistry.resolveCapabilities(model.id).contextWindow
+    }
+
+    fun addCustomModel(
+        modelId: String,
+        customContextWindow: Int? = null,
+        onComplete: (Boolean) -> Unit
+    ) {
         val trimmed = modelId.trim()
         if (trimmed.isBlank()) {
             onComplete(false)
@@ -166,19 +181,37 @@ class SettingsViewModel(
         }
         val providerId = activeProviderConfig.value?.id ?: return
         val currentList = configuredModels.value
-        if (currentList.any { it.id.equals(trimmed, ignoreCase = true) }) {
-            onComplete(true)
-            return
-        }
+
+        val effectiveContextWindow = customContextWindow
+            ?: modelCapabilityRegistry.detectDefaultContextWindow(trimmed)
+
         val newModel = ModelInfo(
             id = trimmed,
             displayName = trimmed,
-            providerId = providerId
+            providerId = providerId,
+            contextWindow = effectiveContextWindow
         )
-        val updated = currentList + newModel
+        val updated = currentList.filterNot { it.id.equals(trimmed, ignoreCase = true) } + newModel
         viewModelScope.launch {
             modelRepository.saveConfiguredModels(providerId, updated)
+            modelCapabilityRegistry.setCustomContextWindow(trimmed, effectiveContextWindow)
             onComplete(true)
+        }
+    }
+
+    fun updateModelContextWindow(modelId: String, contextWindow: Int) {
+        val providerId = activeProviderConfig.value?.id ?: return
+        val currentList = configuredModels.value
+        val updated = currentList.map { model ->
+            if (model.id.equals(modelId, ignoreCase = true)) {
+                model.copy(contextWindow = contextWindow)
+            } else {
+                model
+            }
+        }
+        viewModelScope.launch {
+            modelRepository.saveConfiguredModels(providerId, updated)
+            modelCapabilityRegistry.setCustomContextWindow(modelId, contextWindow)
         }
     }
 

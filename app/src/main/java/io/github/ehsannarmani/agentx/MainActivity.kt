@@ -221,8 +221,11 @@ class MainActivity : ComponentActivity() {
                                     onDiscoverModels = { url, key ->
                                         settingsViewModel.discoverModels(url, key)
                                     },
-                                    onAddCustomModel = { modelId, callback ->
-                                        settingsViewModel.addCustomModel(modelId, callback)
+                                    onAddCustomModel = { modelId, contextWindow, callback ->
+                                        settingsViewModel.addCustomModel(modelId, contextWindow, callback)
+                                    },
+                                    onUpdateModelContextWindow = { modelId, contextWindow ->
+                                        settingsViewModel.updateModelContextWindow(modelId, contextWindow)
                                     },
                                     onRemoveModel = { modelId ->
                                         settingsViewModel.removeModel(modelId)

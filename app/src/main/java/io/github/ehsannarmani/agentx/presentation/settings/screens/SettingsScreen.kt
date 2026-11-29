@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -37,15 +38,20 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.ehsannarmani.agentx.R
+import io.github.ehsannarmani.agentx.core.agent.context.DefaultModelCapabilityRegistry
+import io.github.ehsannarmani.agentx.core.agent.context.formatContextWindow
+import io.github.ehsannarmani.agentx.core.agent.context.parseContextWindow
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.DestructiveButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.IconButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.OutlinedButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.PrimaryButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.SecondaryButton
+import io.github.ehsannarmani.agentx.core.designsystem.components.buttons.TextButton
 import io.github.ehsannarmani.agentx.core.designsystem.components.developer.InlineCode
 import io.github.ehsannarmani.agentx.core.designsystem.components.inputs.AppTextField
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppBottomSheet
 import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.AppToolbar
+import io.github.ehsannarmani.agentx.core.designsystem.components.navigation.DialogContainer
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusBadge
 import io.github.ehsannarmani.agentx.core.designsystem.components.status.StatusType
 import io.github.ehsannarmani.agentx.core.designsystem.components.surfaces.AppCard
@@ -73,7 +79,8 @@ fun SettingsScreen(
     onUpdateProviderConnection: (baseUrl: String, apiKey: String, (Boolean, String?) -> Unit) -> Unit = { _, _, _ -> },
     onTestConnection: suspend (baseUrl: String, apiKey: String) -> ConnectionValidationResult = { _, _ -> ConnectionValidationResult.Failure("") },
     onDiscoverModels: suspend (baseUrl: String, apiKey: String) -> List<ModelInfo> = { _, _ -> emptyList() },
-    onAddCustomModel: (modelId: String, (Boolean) -> Unit) -> Unit = { _, _ -> },
+    onAddCustomModel: (modelId: String, contextWindow: Int?, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
+    onUpdateModelContextWindow: (modelId: String, contextWindow: Int) -> Unit = { _, _ -> },
     onRemoveModel: (modelId: String) -> Unit = {},
     onSaveModels: (List<ModelInfo>, () -> Unit) -> Unit = { _, _ -> },
     onReinstallRuntime: () -> Unit,
@@ -541,8 +548,13 @@ fun SettingsScreen(
     }
 
     // Bottom Sheet 3: Manage Configured Models Sheet
+    val modelRegistry = remember { DefaultModelCapabilityRegistry() }
+    var editingModel by remember { mutableStateOf<ModelInfo?>(null) }
+    var editContextWindowText by remember { mutableStateOf("") }
+
     if (showManageModelsSheet) {
         var newModelInput by remember { mutableStateOf("") }
+        var newModelContextWindowInput by remember { mutableStateOf("") }
         var isDiscovering by remember { mutableStateOf(false) }
         var discoveredModels by remember { mutableStateOf<List<ModelInfo>?>(null) }
         val scope = rememberCoroutineScope()
@@ -578,20 +590,45 @@ fun SettingsScreen(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         configuredModels.forEach { model ->
+                            val effectiveWindow = model.contextWindow ?: modelRegistry.detectDefaultContextWindow(model.id)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(AppTheme.colors.surfaceElevated, AppTheme.shapes.small)
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = model.id,
-                                    style = AppTheme.typography.inlineCode,
-                                    color = AppTheme.colors.primaryLight,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = model.id,
+                                        style = AppTheme.typography.inlineCode,
+                                        color = AppTheme.colors.primaryLight
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .clickable {
+                                                editingModel = model
+                                                editContextWindowText = formatContextWindow(effectiveWindow)
+                                            },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_context_window_badge, formatContextWindow(effectiveWindow)) +
+                                                    if (model.contextWindow != null) " (custom)" else " (default)",
+                                            style = AppTheme.typography.caption,
+                                            color = if (model.contextWindow != null) AppTheme.colors.primary else AppTheme.colors.textTertiary
+                                        )
+                                        Icon(
+                                            imageVector = AppIcons.Settings,
+                                            contentDescription = stringResource(R.string.settings_edit_context_window),
+                                            tint = AppTheme.colors.textTertiary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
                                 IconButton(
                                     icon = AppIcons.Close,
                                     contentDescription = stringResource(R.string.settings_desc_remove_model),
@@ -604,29 +641,51 @@ fun SettingsScreen(
                 }
 
                 // Add Custom Model Input
-                Row(
+                val autoDetectedWindow = remember(newModelInput) {
+                    if (newModelInput.isNotBlank()) modelRegistry.detectDefaultContextWindow(newModelInput) else null
+                }
+
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
                 ) {
-                    AppTextField(
-                        value = newModelInput,
-                        onValueChange = { newModelInput = it },
-                        placeholder = stringResource(R.string.settings_add_model_placeholder),
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    PrimaryButton(
-                        text = stringResource(R.string.add),
-                        onClick = {
-                            if (newModelInput.isNotBlank()) {
-                                onAddCustomModel(newModelInput) {
-                                    newModelInput = ""
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppTextField(
+                            value = newModelInput,
+                            onValueChange = { newModelInput = it },
+                            placeholder = stringResource(R.string.settings_add_model_placeholder),
+                            modifier = Modifier.weight(1.3f),
+                            singleLine = true
+                        )
+                        AppTextField(
+                            value = newModelContextWindowInput,
+                            onValueChange = { newModelContextWindowInput = it },
+                            placeholder = if (autoDetectedWindow != null) {
+                                stringResource(R.string.settings_auto_detected_badge, formatContextWindow(autoDetectedWindow))
+                            } else {
+                                stringResource(R.string.settings_context_window_placeholder)
+                            },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        PrimaryButton(
+                            text = stringResource(R.string.add),
+                            onClick = {
+                                if (newModelInput.isNotBlank()) {
+                                    val parsedWindow = parseContextWindow(newModelContextWindowInput) ?: autoDetectedWindow
+                                    onAddCustomModel(newModelInput, parsedWindow) {
+                                        newModelInput = ""
+                                        newModelContextWindowInput = ""
+                                    }
                                 }
-                            }
-                        },
-                        enabled = newModelInput.isNotBlank()
-                    )
+                            },
+                            enabled = newModelInput.isNotBlank()
+                        )
+                    }
                 }
 
                 AppDivider()
@@ -671,19 +730,27 @@ fun SettingsScreen(
                                             if (isConfigured) {
                                                 onRemoveModel(dModel.id)
                                             } else {
-                                                onAddCustomModel(dModel.id) {}
+                                                val detectedWin = dModel.contextWindow ?: modelRegistry.detectDefaultContextWindow(dModel.id)
+                                                onAddCustomModel(dModel.id, detectedWin) {}
                                             }
                                         }
                                         .padding(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = dModel.id,
-                                        style = AppTheme.typography.bodySmall,
-                                        color = if (isConfigured) AppTheme.colors.primary else AppTheme.colors.textPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        val win = dModel.contextWindow ?: modelRegistry.detectDefaultContextWindow(dModel.id)
+                                        Text(
+                                            text = dModel.id,
+                                            style = AppTheme.typography.bodySmall,
+                                            color = if (isConfigured) AppTheme.colors.primary else AppTheme.colors.textPrimary
+                                        )
+                                        Text(
+                                            text = formatContextWindow(win) + " tokens",
+                                            style = AppTheme.typography.caption,
+                                            color = AppTheme.colors.textTertiary
+                                        )
+                                    }
                                     StatusBadge(
                                         text = if (isConfigured) stringResource(R.string.settings_status_added) else stringResource(R.string.settings_btn_add_chip),
                                         type = if (isConfigured) StatusType.Success else StatusType.Neutral
@@ -693,6 +760,58 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (editingModel != null) {
+        val model = editingModel!!
+        val currentTokens = model.contextWindow ?: modelRegistry.detectDefaultContextWindow(model.id)
+        DialogContainer(
+            onDismissRequest = { editingModel = null },
+            title = stringResource(R.string.settings_edit_context_window),
+            confirmButton = {
+                PrimaryButton(
+                    text = stringResource(R.string.save),
+                    onClick = {
+                        val parsed = parseContextWindow(editContextWindowText)
+                        if (parsed != null && parsed > 0) {
+                            onUpdateModelContextWindow(model.id, parsed)
+                        }
+                        editingModel = null
+                    },
+                    enabled = parseContextWindow(editContextWindowText) != null
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { editingModel = null }
+                )
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
+                Text(
+                    text = model.id,
+                    style = AppTheme.typography.code,
+                    color = AppTheme.colors.primaryLight
+                )
+                Text(
+                    text = stringResource(R.string.settings_context_window_title, model.id),
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.textSecondary
+                )
+                AppTextField(
+                    value = editContextWindowText,
+                    onValueChange = { editContextWindowText = it },
+                    placeholder = formatContextWindow(currentTokens),
+                    singleLine = true
+                )
+                Text(
+                    text = "e.g. 1M, 2M, 128k, 32768, 1000000",
+                    style = AppTheme.typography.caption,
+                    color = AppTheme.colors.textTertiary
+                )
             }
         }
     }

@@ -39,7 +39,8 @@ data class ModelInfo(
     val displayName: String = id,
     val description: String? = null,
     val providerId: String,
-    val owner: String? = null
+    val owner: String? = null,
+    val contextWindow: Int? = null
 )
 
 /**

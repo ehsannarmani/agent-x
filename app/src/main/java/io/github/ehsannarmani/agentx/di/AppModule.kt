@@ -258,7 +258,7 @@ val appModule = module {
     }
 
     // Context & Capability Management
-    single<ModelCapabilityRegistry> { DefaultModelCapabilityRegistry() }
+    single<ModelCapabilityRegistry> { DefaultModelCapabilityRegistry(modelRepository = get(), providerRepository = get()) }
     single<TokenEstimator> { ConservativeTokenEstimator() }
     single<ContextCompressor> { DefaultContextCompressor(llmClient = get()) }
 
@@ -327,7 +327,8 @@ val appModule = module {
             storagePermissionManager = get(),
             validateConnectionUseCase = get(),
             discoverModelsUseCase = get(),
-            notificationManager = get()
+            notificationManager = get(),
+            modelCapabilityRegistry = get()
         )
     }
 }

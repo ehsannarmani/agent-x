@@ -76,6 +76,11 @@
     <string name="settings_no_models_configured">No models configured yet. Add one below or fetch from server.</string>
     <string name="settings_desc_remove_model">Remove model</string>
     <string name="settings_add_model_placeholder">e.g. gpt-4o, llama3:8b</string>
+    <string name="settings_context_window_placeholder">Context window (optional, e.g. 1M, 128k)</string>
+    <string name="settings_edit_context_window">Edit Context Window</string>
+    <string name="settings_context_window_title">Context Window for %1$s</string>
+    <string name="settings_context_window_badge">%1$s tokens</string>
+    <string name="settings_auto_detected_badge">Auto: %1$s</string>
     <string name="settings_btn_fetching_models">Fetching Models...</string>
     <string name="settings_btn_fetch_from_endpoint">Fetch from Endpoint</string>
     <string name="settings_discovered_on_server_count">Discovered on Server (%1$d):</string>
