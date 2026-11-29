@@ -640,52 +640,68 @@ fun SettingsScreen(
                     }
                 }
 
-                // Add Custom Model Input
+                AppDivider()
+
+                // Add Custom Model Section
                 val autoDetectedWindow = remember(newModelInput) {
                     if (newModelInput.isNotBlank()) modelRegistry.detectDefaultContextWindow(newModelInput) else null
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AppTheme.colors.surfaceElevated.copy(alpha = 0.5f), AppTheme.shapes.medium)
+                        .padding(AppTheme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.md)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppTextField(
-                            value = newModelInput,
-                            onValueChange = { newModelInput = it },
-                            placeholder = stringResource(R.string.settings_add_model_placeholder),
-                            modifier = Modifier.weight(1.3f),
-                            singleLine = true
-                        )
-                        AppTextField(
-                            value = newModelContextWindowInput,
-                            onValueChange = { newModelContextWindowInput = it },
-                            placeholder = if (autoDetectedWindow != null) {
-                                stringResource(R.string.settings_auto_detected_badge, formatContextWindow(autoDetectedWindow))
-                            } else {
-                                stringResource(R.string.settings_context_window_placeholder)
-                            },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
-                        )
-                        PrimaryButton(
-                            text = stringResource(R.string.add),
-                            onClick = {
-                                if (newModelInput.isNotBlank()) {
-                                    val parsedWindow = parseContextWindow(newModelContextWindowInput) ?: autoDetectedWindow
-                                    onAddCustomModel(newModelInput, parsedWindow) {
-                                        newModelInput = ""
-                                        newModelContextWindowInput = ""
-                                    }
+                    Text(
+                        text = stringResource(R.string.settings_add_custom_model_title),
+                        style = AppTheme.typography.titleSmall,
+                        color = AppTheme.colors.textPrimary
+                    )
+
+                    AppTextField(
+                        value = newModelInput,
+                        onValueChange = { newModelInput = it },
+                        label = stringResource(R.string.settings_field_model_id_label),
+                        placeholder = stringResource(R.string.settings_add_model_placeholder),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    AppTextField(
+                        value = newModelContextWindowInput,
+                        onValueChange = { newModelContextWindowInput = it },
+                        label = stringResource(R.string.settings_field_context_window_label),
+                        placeholder = if (autoDetectedWindow != null) {
+                            stringResource(R.string.settings_auto_detected_badge, formatContextWindow(autoDetectedWindow))
+                        } else {
+                            "e.g. 1M, 2M, 128k, 64k"
+                        },
+                        helperText = if (autoDetectedWindow != null) {
+                            stringResource(R.string.settings_field_context_window_auto_helper, formatContextWindow(autoDetectedWindow))
+                        } else {
+                            stringResource(R.string.settings_field_context_window_helper)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    PrimaryButton(
+                        text = stringResource(R.string.settings_btn_add_model),
+                        leadingIcon = AppIcons.Plus,
+                        onClick = {
+                            if (newModelInput.isNotBlank()) {
+                                val parsedWindow = parseContextWindow(newModelContextWindowInput) ?: autoDetectedWindow
+                                onAddCustomModel(newModelInput, parsedWindow) {
+                                    newModelInput = ""
+                                    newModelContextWindowInput = ""
                                 }
-                            },
-                            enabled = newModelInput.isNotBlank()
-                        )
-                    }
+                            }
+                        },
+                        enabled = newModelInput.isNotBlank(),
+                        fullWidth = true
+                    )
                 }
 
                 AppDivider()

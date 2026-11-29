@@ -75,6 +75,12 @@
     <string name="settings_active_models_count">Active Models (%1$d):</string>
     <string name="settings_no_models_configured">No models configured yet. Add one below or fetch from server.</string>
     <string name="settings_desc_remove_model">Remove model</string>
+    <string name="settings_add_custom_model_title">Add Custom Model</string>
+    <string name="settings_field_model_id_label">Model ID</string>
+    <string name="settings_field_context_window_label">Context Window (Tokens)</string>
+    <string name="settings_field_context_window_helper">Optional. Auto-detected from model family if left empty.</string>
+    <string name="settings_field_context_window_auto_helper">Auto-detected: %1$s tokens. Leave empty to use default.</string>
+    <string name="settings_btn_add_model">Add Model</string>
     <string name="settings_add_model_placeholder">e.g. gpt-4o, llama3:8b</string>
     <string name="settings_context_window_placeholder">Context window (optional, e.g. 1M, 128k)</string>
     <string name="settings_edit_context_window">Edit Context Window</string>
