@@ -872,7 +872,7 @@ class AgentViewModel(
                 val resolvedText = finalText ?: lastItem.content
                 updated[updated.lastIndex] = lastItem.copy(content = resolvedText, isStreaming = false)
                 copy(timelineItems = updated)
-            } else if (finalText != null && lastItem !is TimelineItem.AssistantMessage) {
+            } else if (!finalText.isNullOrBlank() && lastItem !is TimelineItem.AssistantMessage) {
                 val newItem = TimelineItem.AssistantMessage(
                     id = UUID.randomUUID().toString(),
                     content = finalText,

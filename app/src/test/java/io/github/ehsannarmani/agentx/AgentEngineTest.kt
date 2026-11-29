@@ -26,10 +26,12 @@ import io.github.ehsannarmani.agentx.data.agent.remote.FunctionCallDto
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMStreamEvent
 import io.github.ehsannarmani.agentx.data.agent.remote.ToolCallDto
+import io.github.ehsannarmani.agentx.data.agent.remote.sanitizeMessagesForApi
 import io.github.ehsannarmani.agentx.domain.agent.repository.AgentSessionRepository
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderType
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -41,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -372,5 +375,91 @@ class AgentEngineTest {
 
         assertTrue(cancelInvoked)
         assertEquals(AgentState.COMPLETED, engine.state.value)
+    }
+
+    @Test
+    fun sanitizeToolCallHistory_dropsEmptyAssistantMessagesAndNormalizesNullToolContent() {
+        val toolCall = ToolCallDto(
+            id = "call_1",
+            function = FunctionCallDto(name = "run_command", arguments = "{}")
+        )
+        val input = listOf(
+            ChatMessageDto(role = "user", content = "Hi"),
+            ChatMessageDto(role = "assistant", content = null, toolCalls = null),
+            ChatMessageDto(role = "assistant", content = "   ", toolCalls = emptyList()),
+            ChatMessageDto(role = "assistant", content = null, toolCalls = listOf(toolCall)),
+            ChatMessageDto(role = "tool", content = null, toolCallId = "call_1", name = "run_command"),
+            ChatMessageDto(role = "assistant", content = "Done", toolCalls = null)
+        )
+
+        val (sanitized, modified) = sanitizeToolCallHistory(input)
+
+        assertTrue(modified)
+        assertEquals(4, sanitized.size)
+        assertEquals("user", sanitized[0].role)
+        assertEquals("assistant", sanitized[1].role)
+        assertEquals(listOf(toolCall), sanitized[1].toolCalls)
+        assertEquals("tool", sanitized[2].role)
+        assertEquals("", sanitized[2].content)
+        assertEquals("Done", sanitized[3].content)
+    }
+
+    @Test
+    fun sanitizeMessagesForApi_filtersEmptyMessagesAndPreservesToolPairs() {
+        val toolCall = ToolCallDto(
+            id = "call_1",
+            function = FunctionCallDto(name = "run_command", arguments = "{}")
+        )
+        val input = listOf(
+            ChatMessageDto(role = "system", content = "System"),
+            ChatMessageDto(role = "user", content = "   "),
+            ChatMessageDto(role = "user", content = "Run tool"),
+            ChatMessageDto(role = "assistant", content = null, toolCalls = null),
+            ChatMessageDto(role = "assistant", content = null, toolCalls = listOf(toolCall)),
+            ChatMessageDto(role = "tool", content = null, toolCallId = "call_1", name = "run_command"),
+            ChatMessageDto(role = "assistant", content = "   ", toolCalls = emptyList())
+        )
+
+        val sanitized = sanitizeMessagesForApi(input)
+
+        assertEquals(4, sanitized.size)
+        assertEquals(listOf("system", "user", "assistant", "tool"), sanitized.map { it.role })
+        assertFalse(sanitized.any { it.role == "assistant" && it.content.isNullOrBlank() && it.toolCalls.isNullOrEmpty() })
+        assertEquals("", sanitized[3].content)
+    }
+
+    @Test
+    fun startTask_doesNotPersistEmptyAssistantMessage() = runBlocking {
+        every { llmClient.streamChatCompletion(any(), any()) } returns flowOf(
+            LLMStreamEvent.Completed(
+                finishReason = "stop",
+                accumulatedContent = "",
+                toolCalls = emptyList()
+            )
+        )
+
+        val job = agentEngine.startTask(
+            sessionId = "session_empty_turn",
+            userPrompt = "Hello",
+            config = testConfig,
+            modelId = "gpt-4o"
+        )
+        job.join()
+
+        assertEquals(AgentState.COMPLETED, agentEngine.state.value)
+        coVerify(exactly = 1) {
+            sessionRepository.appendMessage(
+                sessionId = "session_empty_turn",
+                message = match { it.role == "user" && it.content == "Hello" },
+                orderIndex = any()
+            )
+        }
+        coVerify(exactly = 0) {
+            sessionRepository.appendMessage(
+                sessionId = any(),
+                message = match { it.role == "assistant" },
+                orderIndex = any()
+            )
+        }
     }
 }

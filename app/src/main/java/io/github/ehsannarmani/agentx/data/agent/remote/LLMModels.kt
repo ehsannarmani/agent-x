@@ -155,3 +155,27 @@ data class ResponseChoiceDto(
     @SerialName("finish_reason")
     val finishReason: String? = null
 )
+
+/**
+ * Returns true if this message lacks required content/tool_calls for OpenAI-compatible APIs.
+ */
+fun ChatMessageDto.isInvalidEmptyMessage(): Boolean {
+    return when (role) {
+        "assistant" -> content.isNullOrBlank() && toolCalls.isNullOrEmpty()
+        "tool" -> false // Keep paired tool responses; null content is normalized to ""
+        else -> content.isNullOrBlank()
+    }
+}
+
+/**
+ * Filters out empty/corrupt messages and ensures paired tool messages have non-null content.
+ */
+fun sanitizeMessagesForApi(messages: List<ChatMessageDto>): List<ChatMessageDto> {
+    return messages.mapNotNull { msg ->
+        when {
+            msg.isInvalidEmptyMessage() -> null
+            msg.role == "tool" && msg.content == null -> msg.copy(content = "")
+            else -> msg
+        }
+    }
+}

@@ -8,6 +8,8 @@ import io.github.ehsannarmani.agentx.data.agent.local.AgentMessageEntity
 import io.github.ehsannarmani.agentx.data.agent.local.AgentSessionEntity
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ToolCallDto
+import io.github.ehsannarmani.agentx.data.agent.remote.isInvalidEmptyMessage
+import io.github.ehsannarmani.agentx.data.agent.remote.sanitizeMessagesForApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -146,6 +148,8 @@ class AgentSessionRepositoryImpl(
         message: ChatMessageDto,
         orderIndex: Int
     ) {
+        if (message.isInvalidEmptyMessage()) return
+        val normalizedContent = if (message.role == "tool" && message.content == null) "" else message.content
         val toolCallsJson = message.toolCalls?.let {
             runCatching { json.encodeToString(it) }.getOrNull()
         }
@@ -153,7 +157,7 @@ class AgentSessionRepositoryImpl(
             id = UUID.randomUUID().toString(),
             sessionId = sessionId,
             role = message.role,
-            content = message.content,
+            content = normalizedContent,
             toolCallsJson = toolCallsJson,
             toolCallId = message.toolCallId,
             name = message.name,
@@ -164,7 +168,7 @@ class AgentSessionRepositoryImpl(
     }
 
     override suspend fun replaceMessages(sessionId: String, messages: List<ChatMessageDto>) {
-        val entities = messages.mapIndexed { index, msg ->
+        val entities = sanitizeMessagesForApi(messages).mapIndexed { index, msg ->
             val toolCallsJson = msg.toolCalls?.let {
                 runCatching { json.encodeToString(it) }.getOrNull()
             }

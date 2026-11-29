@@ -48,12 +48,19 @@ class OkHttpLLMClient(
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
+    private fun prepareOutboundRequest(request: ChatCompletionRequestDto, stream: Boolean): ChatCompletionRequestDto {
+        return request.copy(
+            stream = stream,
+            messages = sanitizeMessagesForApi(request.messages)
+        )
+    }
+
     override fun streamChatCompletion(
         config: ProviderConfig,
         request: ChatCompletionRequestDto
     ): Flow<LLMStreamEvent> = flow {
         val targetUrl = UrlUtils.buildChatCompletionsEndpoint(config.baseUrl)
-        val streamingRequest = request.copy(stream = true)
+        val streamingRequest = prepareOutboundRequest(request, stream = true)
         val bodyJson = json.encodeToString(streamingRequest)
         val requestBody = bodyJson.toRequestBody(jsonMediaType)
 
@@ -185,7 +192,7 @@ class OkHttpLLMClient(
         request: ChatCompletionRequestDto
     ): ChatCompletionResponseDto = withContext(ioDispatcher) {
         val targetUrl = UrlUtils.buildChatCompletionsEndpoint(config.baseUrl)
-        val nonStreamingRequest = request.copy(stream = false)
+        val nonStreamingRequest = prepareOutboundRequest(request, stream = false)
         val bodyJson = json.encodeToString(nonStreamingRequest)
         val requestBody = bodyJson.toRequestBody(jsonMediaType)
 

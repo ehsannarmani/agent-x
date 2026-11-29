@@ -23,6 +23,7 @@ import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMStreamEvent
 import io.github.ehsannarmani.agentx.data.agent.remote.ToolCallDto
+import io.github.ehsannarmani.agentx.data.agent.remote.isInvalidEmptyMessage
 import io.github.ehsannarmani.agentx.domain.agent.repository.AgentSessionRepository
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
 import io.github.ehsannarmani.agentx.domain.workspace.model.Workspace
@@ -368,14 +369,20 @@ class DefaultAgentEngine(
                     throw streamFailureError ?: RuntimeException("Unknown stream error")
                 }
 
-                // Append assistant turn to history
-                val assistantMessage = ChatMessageDto(
-                    role = "assistant",
-                    content = assistantText.ifEmpty { null },
-                    toolCalls = toolCalls.ifEmpty { null }
-                )
-                history.add(assistantMessage)
-                sessionRepository.appendMessage(sessionId, assistantMessage, history.size - 1)
+                // Append assistant turn to history only when it carries content or tool_calls
+                val sanitizedContent = assistantText.ifBlank { null }
+                val sanitizedToolCalls = toolCalls.ifEmpty { null }
+                if (sanitizedContent != null || sanitizedToolCalls != null) {
+                    val assistantMessage = ChatMessageDto(
+                        role = "assistant",
+                        content = sanitizedContent,
+                        toolCalls = sanitizedToolCalls
+                    )
+                    history.add(assistantMessage)
+                    sessionRepository.appendMessage(sessionId, assistantMessage, history.size - 1)
+                } else {
+                    Timber.w("Skipping empty assistant turn in session $sessionId (no content and no tool_calls)")
+                }
                 _activeStreamingText.value = ""
 
                 // 4. Handle Tool Calls or Conclude Task
@@ -589,7 +596,12 @@ internal fun sanitizeToolCallHistory(messages: List<ChatMessageDto>): Pair<List<
                 val toolMsg = messages[j]
                 val tcId = toolMsg.toolCallId
                 if (tcId != null && tcId in expectedCallIds && seenCallIds.add(tcId)) {
-                    result.add(toolMsg)
+                    if (toolMsg.content == null) {
+                        result.add(toolMsg.copy(content = ""))
+                        modified = true
+                    } else {
+                        result.add(toolMsg)
+                    }
                 } else {
                     modified = true
                 }
@@ -609,7 +621,7 @@ internal fun sanitizeToolCallHistory(messages: List<ChatMessageDto>): Pair<List<
                 }
             }
             i = j
-        } else if (msg.role == "tool") {
+        } else if (msg.role == "tool" || msg.isInvalidEmptyMessage()) {
             modified = true
             i++
         } else {
