@@ -88,6 +88,7 @@ import io.github.ehsannarmani.agentx.presentation.agent.components.ApprovalCard
 import io.github.ehsannarmani.agentx.presentation.agent.components.CommandExecutionCard
 import io.github.ehsannarmani.agentx.presentation.agent.components.FileActivityCard
 import io.github.ehsannarmani.agentx.presentation.agent.components.ToolExecutionCard
+import io.github.ehsannarmani.agentx.presentation.agent.components.UserMessageItem
 import io.github.ehsannarmani.agentx.presentation.agent.model.AgentEffect
 import io.github.ehsannarmani.agentx.presentation.agent.model.AgentIntent
 import io.github.ehsannarmani.agentx.presentation.agent.model.AgentUiState
@@ -453,81 +454,6 @@ fun AgentScreen(
                         contentDescription = stringResource(R.string.scroll_to_bottom),
                         modifier = Modifier.size(20.dp)
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UserMessageItem(message: TimelineItem.UserMessage) {
-    val context = LocalContext.current
-    var isCopied by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isCopied) {
-        if (isCopied) {
-            delay(2000)
-            isCopied = false
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End
-    ) {
-        Surface(
-            modifier = Modifier.widthIn(max = 310.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = AppTheme.colors.surfaceElevated
-        ) {
-            Box(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                MarkdownContent(
-                    markdown = message.content,
-                    isSelectable = true,
-                    fillMaxWidth = false
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .padding(top = 4.dp, end = 4.dp)
-                .clip(AppTheme.shapes.extraSmall)
-                .clickable {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_user_prompt), message.content))
-                    isCopied = true
-                }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AnimatedContent(
-                targetState = isCopied,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)))
-                        .togetherWith(fadeOut(animationSpec = tween(100)) + scaleOut(targetScale = 0.85f, animationSpec = tween(100)))
-                },
-                label = "user_copy_anim"
-            ) { copied ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = if (copied) AppIcons.Check else AppIcons.Copy,
-                        contentDescription = stringResource(R.string.copy_text),
-                        modifier = Modifier.size(12.dp),
-                        tint = if (copied) AppTheme.colors.success else AppTheme.colors.textTertiary
-                    )
-                    if (copied) {
-                        Text(
-                            text = stringResource(R.string.copied),
-                            style = AppTheme.typography.caption,
-                            color = AppTheme.colors.success
-                        )
-                    }
                 }
             }
         }
