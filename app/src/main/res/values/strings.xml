@@ -224,8 +224,9 @@
     <string name="agent_requested_operation">Requested Operation: %1$s</string>
     <string name="agent_rejection_feedback_label">Rejection Feedback (Optional)</string>
     <string name="agent_rejection_feedback_placeholder">Explain why this command was rejected...</string>
+    <string name="reject">Reject</string>
     <string name="agent_confirm_reject">Confirm Reject</string>
-    <string name="agent_approve_execute">Approve &amp; Execute</string>
+    <string name="agent_approve_execute">Approve</string>
     <string name="agent_state_ready">Agent Ready</string>
     <string name="agent_state_preparing">Preparing Prompt &amp; Context...</string>
     <string name="agent_state_waiting_model">Waiting for Model Response...</string>

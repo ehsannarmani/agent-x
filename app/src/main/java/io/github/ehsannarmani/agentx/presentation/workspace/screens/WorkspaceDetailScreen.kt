@@ -1,5 +1,8 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.workspace.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -242,6 +245,11 @@ fun WorkspaceDetailScreen(
                 ) { session ->
                     ConversationItemCard(
                         session = session,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(durationMillis = 300),
+                            fadeOutSpec = tween(durationMillis = 250),
+                            placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                        ),
                         onOpen = {
                             if (workspace != null) {
                                 onOpenConversation(workspace.id, session.id)

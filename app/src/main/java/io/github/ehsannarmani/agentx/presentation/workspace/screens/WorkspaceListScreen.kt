@@ -3,6 +3,9 @@
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -215,6 +218,11 @@ fun WorkspaceListScreen(
                 ) { item ->
                     WorkspaceCard(
                         item = item,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(durationMillis = 300),
+                            fadeOutSpec = tween(durationMillis = 250),
+                            placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                        ),
                         onClick = { onOpenWorkspace(item.id) },
                         onRename = {
                             val ws = Workspace(
@@ -411,7 +419,7 @@ fun WorkspaceCard(
     AppCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
-        borderColor = if (item.isActive) AppTheme.colors.primary else AppTheme.colors.borderSubtle
+        borderColor = AppTheme.colors.borderSubtle
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)) {
             Row(
@@ -427,7 +435,7 @@ fun WorkspaceCard(
                     Icon(
                         imageVector = AppIcons.Folder,
                         contentDescription = null,
-                        tint = if (item.isActive) AppTheme.colors.primary else AppTheme.colors.textSecondary
+                        tint = AppTheme.colors.primary
                     )
                     Text(
                         text = item.name,
@@ -441,9 +449,6 @@ fun WorkspaceCard(
                     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (item.isActive) {
-                        StatusBadge(text = stringResource(R.string.active), type = StatusType.Info)
-                    }
                     StatusBadge(
                         text = stringResource(R.string.workspaces_chats_count, item.conversationCount),
                         type = StatusType.Neutral

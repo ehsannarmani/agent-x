@@ -124,7 +124,7 @@ fun ApprovalCard(
                 horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm)
             ) {
                 DestructiveButton(
-                    text = if (showRejectReasonInput) stringResource(R.string.agent_confirm_reject) else stringResource(R.string.remove),
+                    text = if (showRejectReasonInput) stringResource(R.string.agent_confirm_reject) else stringResource(R.string.reject),
                     onClick = {
                         if (!showRejectReasonInput) {
                             showRejectReasonInput = true

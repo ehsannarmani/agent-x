@@ -4,6 +4,9 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -588,7 +591,12 @@ fun SettingsScreen(
                         color = AppTheme.colors.textTertiary
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         configuredModels.forEach { model ->
                             val effectiveWindow = model.contextWindow ?: modelRegistry.detectDefaultContextWindow(model.id)
                             Row(

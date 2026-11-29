@@ -1,5 +1,12 @@
 ﻿package io.github.ehsannarmani.agentx.presentation.agent.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -265,23 +272,32 @@ fun AgentInputBar(
                             modifier = Modifier.weight(1f)
                         )
 
-                        if (isRunning) {
-                            DestructiveButton(
-                                text = stringResource(R.string.stop),
-                                onClick = onStop,
-                                leadingIcon = AppIcons.Close,
-                                modifier = Modifier.padding(bottom = 2.dp)
-                            )
-                        } else {
-                            IconButton(
-                                icon = AppIcons.ArrowRight,
-                                contentDescription = stringResource(R.string.agent_send_instruction),
-                                onClick = onSend,
-                                enabled = enabled && value.isNotBlank(),
-                                tint = if (value.isNotBlank()) AppTheme.colors.primary else AppTheme.colors.textTertiary,
-                                size = 48.dp,
-                                iconSize = AppTheme.dimensions.iconLg
-                            )
+                        AnimatedContent(
+                            targetState = isRunning,
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(200, delayMillis = 60)) + scaleIn(initialScale = 0.82f, animationSpec = tween(200, delayMillis = 60)))
+                                    .togetherWith(fadeOut(animationSpec = tween(150)) + scaleOut(targetScale = 0.82f, animationSpec = tween(150)))
+                            },
+                            label = "send_stop_transition"
+                        ) { running ->
+                            if (running) {
+                                DestructiveButton(
+                                    text = stringResource(R.string.stop),
+                                    onClick = onStop,
+                                    leadingIcon = AppIcons.Close,
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            } else {
+                                IconButton(
+                                    icon = AppIcons.ArrowRight,
+                                    contentDescription = stringResource(R.string.agent_send_instruction),
+                                    onClick = onSend,
+                                    enabled = enabled && value.isNotBlank(),
+                                    tint = if (value.isNotBlank()) AppTheme.colors.primary else AppTheme.colors.textTertiary,
+                                    size = 48.dp,
+                                    iconSize = AppTheme.dimensions.iconLg
+                                )
+                            }
                         }
                     }
                 }

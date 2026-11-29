@@ -3,6 +3,7 @@
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -13,6 +14,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -348,6 +354,7 @@ fun AgentScreen(
                                     .fillMaxWidth()
                                     .animateItem(
                                         fadeInSpec = tween(durationMillis = 300),
+                                        fadeOutSpec = tween(durationMillis = 200),
                                         placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
                                     )
                             ) {
@@ -389,19 +396,34 @@ fun AgentScreen(
                     }
                 }
 
-                // Security Approval Card (Pinned above input bar if active)
-                if (state.activeApproval != null) {
-                    Box(
-                        modifier = Modifier.padding(
-                            horizontal = AppTheme.spacing.screenHorizontal,
-                            vertical = AppTheme.spacing.sm
-                        )
-                    ) {
-                        ApprovalCard(
-                            approval = state.activeApproval,
-                            onApprove = { onIntent(AgentIntent.ApproveTool(state.activeApproval.toolCallId)) },
-                            onReject = { reason -> onIntent(AgentIntent.RejectTool(state.activeApproval.toolCallId, reason)) }
-                        )
+                // Security Approval Card (Pinned above input bar if active, slides in/out smoothly)
+                AnimatedVisibility(
+                    visible = state.activeApproval != null,
+                    enter = slideInVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        initialOffsetY = { it }
+                    ) + fadeIn(tween(200)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(180),
+                        targetOffsetY = { it }
+                    ) + fadeOut(tween(140))
+                ) {
+                    state.activeApproval?.let { approval ->
+                        Box(
+                            modifier = Modifier.padding(
+                                horizontal = AppTheme.spacing.screenHorizontal,
+                                vertical = AppTheme.spacing.sm
+                            )
+                        ) {
+                            ApprovalCard(
+                                approval = approval,
+                                onApprove = { onIntent(AgentIntent.ApproveTool(approval.toolCallId)) },
+                                onReject = { reason -> onIntent(AgentIntent.RejectTool(approval.toolCallId, reason)) }
+                            )
+                        }
                     }
                 }
             }
@@ -409,8 +431,8 @@ fun AgentScreen(
             // Scroll to Bottom Floating Action Button
             AnimatedVisibility(
                 visible = !isScrolledToBottom && (state.timelineItems.isNotEmpty() || state.isRunning),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.8f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
+                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.8f, animationSpec = tween(150)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(bottom = AppTheme.spacing.lg, end = AppTheme.spacing.screenHorizontal)
@@ -479,21 +501,34 @@ private fun UserMessageItem(message: TimelineItem.UserMessage) {
                     isCopied = true
                 }
                 .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (isCopied) AppIcons.Check else AppIcons.Copy,
-                contentDescription = stringResource(R.string.copy_text),
-                modifier = Modifier.size(12.dp),
-                tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textTertiary
-            )
-            if (isCopied) {
-                Text(
-                    text = stringResource(R.string.copied),
-                    style = AppTheme.typography.caption,
-                    color = AppTheme.colors.success
-                )
+            AnimatedContent(
+                targetState = isCopied,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)))
+                        .togetherWith(fadeOut(animationSpec = tween(100)) + scaleOut(targetScale = 0.85f, animationSpec = tween(100)))
+                },
+                label = "user_copy_anim"
+            ) { copied ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = if (copied) AppIcons.Check else AppIcons.Copy,
+                        contentDescription = stringResource(R.string.copy_text),
+                        modifier = Modifier.size(12.dp),
+                        tint = if (copied) AppTheme.colors.success else AppTheme.colors.textTertiary
+                    )
+                    if (copied) {
+                        Text(
+                            text = stringResource(R.string.copied),
+                            style = AppTheme.typography.caption,
+                            color = AppTheme.colors.success
+                        )
+                    }
+                }
             }
         }
     }
@@ -535,21 +570,34 @@ private fun AssistantMessageItem(message: TimelineItem.AssistantMessage) {
                         isCopied = true
                     }
                     .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isCopied) AppIcons.Check else AppIcons.Copy,
-                    contentDescription = stringResource(R.string.copy_text),
-                    modifier = Modifier.size(13.dp),
-                    tint = if (isCopied) AppTheme.colors.success else AppTheme.colors.textTertiary
-                )
-                if (isCopied) {
-                    Text(
-                        text = stringResource(R.string.copied),
-                        style = AppTheme.typography.caption,
-                        color = AppTheme.colors.success
-                    )
+                AnimatedContent(
+                    targetState = isCopied,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)))
+                            .togetherWith(fadeOut(animationSpec = tween(100)) + scaleOut(targetScale = 0.85f, animationSpec = tween(100)))
+                    },
+                    label = "assistant_copy_anim"
+                ) { copied ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (copied) AppIcons.Check else AppIcons.Copy,
+                            contentDescription = stringResource(R.string.copy_text),
+                            modifier = Modifier.size(13.dp),
+                            tint = if (copied) AppTheme.colors.success else AppTheme.colors.textTertiary
+                        )
+                        if (copied) {
+                            Text(
+                                text = stringResource(R.string.copied),
+                                style = AppTheme.typography.caption,
+                                color = AppTheme.colors.success
+                            )
+                        }
+                    }
                 }
             }
         }
