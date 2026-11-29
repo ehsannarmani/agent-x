@@ -63,6 +63,7 @@ import io.github.ehsannarmani.agentx.presentation.onboarding.model.OnboardingUiS
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import io.github.ehsannarmani.agentx.domain.provider.model.ModelInfo
 
 @Composable
 fun OnboardingScreen(
@@ -141,61 +142,63 @@ fun OnboardingScreen(
                 },
                 label = "onboarding_step_transition"
             ) { step ->
-                when (step) {
-                    OnboardingStep.WELCOME -> {
-                        WelcomeStep(
-                            onContinue = { onIntent(OnboardingIntent.NextStep) }
-                        )
-                    }
+                Box(Modifier.fillMaxSize()){
+                    when (step) {
+                        OnboardingStep.WELCOME -> {
+                            WelcomeStep(
+                                onContinue = { onIntent(OnboardingIntent.NextStep) }
+                            )
+                        }
 
-                    OnboardingStep.PROVIDER_CONFIG -> {
-                        ProviderConfigStep(
-                            providerName = state.providerName,
-                            onProviderNameChange = { onIntent(OnboardingIntent.UpdateProviderName(it)) },
-                            nameError = state.nameError,
-                            baseUrl = state.baseUrl,
-                            onBaseUrlChange = { onIntent(OnboardingIntent.UpdateBaseUrl(it)) },
-                            baseUrlError = state.baseUrlError,
-                            apiKey = state.apiKey,
-                            onApiKeyChange = { onIntent(OnboardingIntent.UpdateApiKey(it)) },
-                            apiKeyError = state.apiKeyError,
-                            isApiKeyVisible = state.isApiKeyVisible,
-                            onToggleApiKeyVisibility = { onIntent(OnboardingIntent.ToggleApiKeyVisibility) }
-                        )
-                    }
+                        OnboardingStep.PROVIDER_CONFIG -> {
+                            ProviderConfigStep(
+                                providerName = state.providerName,
+                                onProviderNameChange = { onIntent(OnboardingIntent.UpdateProviderName(it)) },
+                                nameError = state.nameError,
+                                baseUrl = state.baseUrl,
+                                onBaseUrlChange = { onIntent(OnboardingIntent.UpdateBaseUrl(it)) },
+                                baseUrlError = state.baseUrlError,
+                                apiKey = state.apiKey,
+                                onApiKeyChange = { onIntent(OnboardingIntent.UpdateApiKey(it)) },
+                                apiKeyError = state.apiKeyError,
+                                isApiKeyVisible = state.isApiKeyVisible,
+                                onToggleApiKeyVisibility = { onIntent(OnboardingIntent.ToggleApiKeyVisibility) }
+                            )
+                        }
 
-                    OnboardingStep.MODEL_DISCOVERY -> {
-                        ModelDiscoveryStep(
-                            isLoading = state.isValidatingOrDiscovering,
-                            validationError = state.validationError,
-                            validationResult = state.validationResult,
-                            models = state.filteredModels,
-                            totalModelsCount = state.discoveredModels.size,
-                            selectedModelIds = state.selectedModelIds,
-                            searchQuery = state.modelSearchQuery,
-                            onSearchQueryChange = { onIntent(OnboardingIntent.UpdateModelSearch(it)) },
-                            onToggleModel = { onIntent(OnboardingIntent.ToggleModelSelection(it)) },
-                            onSelectAll = { onIntent(OnboardingIntent.SelectAllModels) },
-                            onDeselectAll = { onIntent(OnboardingIntent.DeselectAllModels) },
-                            onRetry = { onIntent(OnboardingIntent.ValidateAndDiscoverModels) }
-                        )
-                    }
+                        OnboardingStep.MODEL_DISCOVERY -> {
+                            ModelDiscoveryStep(
+                                isLoading = state.isValidatingOrDiscovering,
+                                validationError = state.validationError,
+                                validationResult = state.validationResult,
+                                models = state.filteredModels,
+                                totalModelsCount = state.discoveredModels.size,
+                                selectedModelIds = state.selectedModelIds,
+                                searchQuery = state.modelSearchQuery,
+                                onSearchQueryChange = { onIntent(OnboardingIntent.UpdateModelSearch(it)) },
+                                onToggleModel = { onIntent(OnboardingIntent.ToggleModelSelection(it)) },
+                                onSelectAll = { onIntent(OnboardingIntent.SelectAllModels) },
+                                onDeselectAll = { onIntent(OnboardingIntent.DeselectAllModels) },
+                                onRetry = { onIntent(OnboardingIntent.ValidateAndDiscoverModels) }
+                            )
+                        }
 
-                    OnboardingStep.LINUX_SETUP -> {
-                        LinuxSetupStep(
-                            state = state,
-                            onIntent = onIntent
-                        )
-                    }
+                        OnboardingStep.LINUX_SETUP -> {
+                            LinuxSetupStep(
+                                state = state,
+                                onIntent = onIntent
+                            )
+                        }
 
-                    OnboardingStep.COMPLETION -> {
-                        CompletionStep(
-                            providerName = state.providerName,
-                            baseUrl = state.baseUrl,
-                            selectedModelIds = state.selectedModelIds,
-                            isSaving = state.isSaving,
-                            onComplete = { onIntent(OnboardingIntent.CompleteOnboarding) }
-                        )
+                        OnboardingStep.COMPLETION -> {
+                            CompletionStep(
+                                providerName = state.providerName,
+                                baseUrl = state.baseUrl,
+                                selectedModelIds = state.selectedModelIds,
+                                isSaving = state.isSaving,
+                                onComplete = { onIntent(OnboardingIntent.CompleteOnboarding) }
+                            )
+                        }
                     }
                 }
             }
@@ -491,7 +494,19 @@ private fun OnboardingBottomNav(
 
 @ThemePreviews
 @Composable
-fun OnboardingScreenPreview() {
+fun OnboardingScreenWelcomePreview() {
+    AppTheme {
+        OnboardingScreen(
+            state = OnboardingUiState(
+                currentStep = OnboardingStep.WELCOME,
+            ),
+            onIntent = {}
+        )
+    }
+}
+@ThemePreviews
+@Composable
+fun OnboardingScreenProviderConfigPreview() {
     AppTheme {
         OnboardingScreen(
             state = OnboardingUiState(
@@ -499,6 +514,60 @@ fun OnboardingScreenPreview() {
                 providerName = "OpenRouter",
                 baseUrl = "https://openrouter.ai/api/v1",
                 apiKey = "sk-..."
+            ),
+            onIntent = {}
+        )
+    }
+}
+@ThemePreviews
+@Composable
+fun OnboardingScreenModelDiscoveryPreview() {
+    AppTheme {
+        OnboardingScreen(
+            state = OnboardingUiState(
+                currentStep = OnboardingStep.MODEL_DISCOVERY,
+                providerName = "OpenRouter",
+                baseUrl = "https://openrouter.ai/api/v1",
+                apiKey = "sk-...",
+                discoveredModels = listOf(
+                    ModelInfo(
+                        id = "gemini-3.8-flash",
+                        displayName = "Gemini 3.8 Flash",
+                        description = "gemini",
+                        providerId = "google",
+                        owner = "google"
+                    )
+                )
+            ),
+            onIntent = {}
+        )
+    }
+}
+@ThemePreviews
+@Composable
+fun OnboardingLinuxSetupPreview() {
+    AppTheme {
+        OnboardingScreen(
+            state = OnboardingUiState(
+                currentStep = OnboardingStep.LINUX_SETUP,
+                providerName = "OpenRouter",
+                baseUrl = "https://openrouter.ai/api/v1",
+                apiKey = "sk-...",
+            ),
+            onIntent = {}
+        )
+    }
+}
+@ThemePreviews
+@Composable
+fun OnboardingScreenComplitionPreview() {
+    AppTheme {
+        OnboardingScreen(
+            state = OnboardingUiState(
+                currentStep = OnboardingStep.COMPLETION,
+                providerName = "OpenRouter",
+                baseUrl = "https://openrouter.ai/api/v1",
+                apiKey = "sk-...",
             ),
             onIntent = {}
         )

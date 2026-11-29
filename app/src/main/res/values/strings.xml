@@ -296,7 +296,7 @@
     <string name="copied">Copied</string>
 
     <!-- Notification & Background Service -->
-    <string name="onboarding_notification_access_title">Background Execution &amp; Notifications</string>
+    <string name="onboarding_notification_access_title">Background Execution</string>
     <string name="onboarding_notification_access_needed">Allow notifications so AgentX can run long tasks reliably in the background without being killed, and alert you when completed.</string>
     <string name="onboarding_authorize_notifications_button">Enable Notifications</string>
     <string name="notification_channel_execution_name">Agent Execution</string>
