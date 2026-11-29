@@ -607,30 +607,63 @@ fun AgentScreenPreview() {
         AgentScreen(
             state = AgentUiState(
                 sessionId = "preview_1",
-                sessionTitle = "Python Math Script",
+                sessionTitle = "Portfolio Website",
+                workspaceName = "portfolio-site",
                 modelId = "gpt-4o",
-                agentState = AgentState.EXECUTING_TOOL,
-                activeToolName = "run_command",
+                agentState = AgentState.IDLE,
                 contextUsage = ContextUsageSnapshot(
-                    estimatedTokens = 4200,
+                    estimatedTokens = 6840,
                     contextWindow = 128000
                 ),
                 timelineItems = listOf(
-                    TimelineItem.UserMessage(id = "1", content = "Create a python script that tests primes."),
-                    TimelineItem.AssistantMessage(id = "2", content = "I will write `prime.py` and run it inside the Debian environment."),
+                    TimelineItem.UserMessage(
+                        id = "1",
+                        content = "Build a sleek dark developer portfolio website and open a live preview on my phone."
+                    ),
+                    TimelineItem.AssistantMessage(
+                        id = "2",
+                        content = "I will create `index.html` and `styles.css`, start a local server, and open the live preview."
+                    ),
                     TimelineItem.FileActivity(
                         id = "3",
                         callId = "call_file_1",
                         operation = FileOperationType.WRITE,
-                        path = "/root/workspace/prime.py",
+                        path = "/workspace/index.html",
                         state = ToolCardState.SUCCESS,
-                        durationMs = 14
+                        durationMs = 18,
+                        linesAdded = 48
+                    ),
+                    TimelineItem.FileActivity(
+                        id = "4",
+                        callId = "call_file_2",
+                        operation = FileOperationType.WRITE,
+                        path = "/workspace/styles.css",
+                        state = ToolCardState.SUCCESS,
+                        durationMs = 12,
+                        linesAdded = 84
                     ),
                     TimelineItem.CommandActivity(
-                        id = "4",
-                        callId = "call_1",
-                        command = "python3 prime.py",
-                        state = ToolCardState.RUNNING
+                        id = "5",
+                        callId = "call_cmd_1",
+                        command = "python3 -m http.server 8080",
+                        state = ToolCardState.SUCCESS,
+                        exitCode = 0,
+                        stdout = "Serving HTTP on 0.0.0.0 port 8080 (http://localhost:8080/) ...",
+                        durationMs = 210,
+                        isExpanded = true
+                    ),
+                    TimelineItem.GenericToolActivity(
+                        id = "6",
+                        callId = "call_url_1",
+                        toolName = "open_url",
+                        arguments = "{\"url\":\"http://localhost:8080\"}",
+                        state = ToolCardState.SUCCESS,
+                        resultText = "Opened http://localhost:8080 in browser",
+                        durationMs = 9
+                    ),
+                    TimelineItem.AssistantMessage(
+                        id = "7",
+                        content = "Your portfolio site is now live at `http://localhost:8080` and opened in your mobile browser!"
                     )
                 )
             ),

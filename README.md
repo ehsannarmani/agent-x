@@ -9,6 +9,8 @@ AgentX turns your Android phone into a portable coding environment where an auto
 ![Android](https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0%2B)-3DDC84?logo=android&logoColor=white)
 ![Terminal](https://img.shields.io/badge/Terminal-Powered%20by%20Termux-000000?logo=gnu-bash&logoColor=white)
 
+![AgentX On-Device Flow](docs/screenshots/hero-banner.png)
+
 ---
 
 ## Why AgentX?
