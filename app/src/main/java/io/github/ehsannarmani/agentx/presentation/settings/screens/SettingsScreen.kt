@@ -630,7 +630,7 @@ fun SettingsScreen(
                                             color = if (model.contextWindow != null) AppTheme.colors.primary else AppTheme.colors.textTertiary
                                         )
                                         Icon(
-                                            imageVector = AppIcons.Settings,
+                                            imageVector = AppIcons.Edit,
                                             contentDescription = stringResource(R.string.settings_edit_context_window),
                                             tint = AppTheme.colors.textTertiary,
                                             modifier = Modifier.size(12.dp)

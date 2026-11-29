@@ -7,12 +7,14 @@ import io.github.ehsannarmani.agentx.core.agent.context.TokenEstimator
 import io.github.ehsannarmani.agentx.core.agent.prompt.SystemPromptBuilder
 import io.github.ehsannarmani.agentx.core.agent.tool.ToolApprovalPolicy
 import io.github.ehsannarmani.agentx.core.agent.tool.ToolExecutionContext
+import io.github.ehsannarmani.agentx.core.agent.tool.ToolExecutionResult
 import io.github.ehsannarmani.agentx.core.agent.tool.ToolRegistry
 import io.github.ehsannarmani.agentx.core.linux.architecture.LinuxArchitectureDetector
 import io.github.ehsannarmani.agentx.core.linux.daemon.DaemonProcessManager
 import io.github.ehsannarmani.agentx.core.linux.daemon.DefaultDaemonProcessManager
 import io.github.ehsannarmani.agentx.core.linux.filesystem.LinuxFilesystemManager
 import io.github.ehsannarmani.agentx.core.linux.manager.LinuxRuntimeManager
+import io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile
 import io.github.ehsannarmani.agentx.core.linux.proot.ProotManager
 import io.github.ehsannarmani.agentx.core.workspace.DefaultWorkspaceSyncManager
 import io.github.ehsannarmani.agentx.core.workspace.WorkspaceSyncManager
@@ -20,9 +22,11 @@ import io.github.ehsannarmani.agentx.data.agent.remote.ChatCompletionRequestDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatMessageDto
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMClient
 import io.github.ehsannarmani.agentx.data.agent.remote.LLMStreamEvent
+import io.github.ehsannarmani.agentx.data.agent.remote.ToolCallDto
 import io.github.ehsannarmani.agentx.domain.agent.repository.AgentSessionRepository
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
 import io.github.ehsannarmani.agentx.domain.workspace.model.Workspace
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.CancellationException
@@ -192,7 +196,7 @@ class DefaultAgentEngine(
         sessionRepository.updateSessionStatus(sessionId, "RUNNING")
 
         val capabilities = modelCapabilityRegistry.resolveCapabilities(modelId)
-        val activeProfile = runtimeManager.getActiveProfile() ?: io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile.DEBIAN_ARM64
+        val activeProfile = runtimeManager.getActiveProfile() ?: RuntimeProfile.DEBIAN_ARM64
         val rootfsDir = filesystemManager.getRootfsDir(activeProfile)
 
         // Initial sync of host source files to guest ext4 workspace
@@ -324,7 +328,7 @@ class DefaultAgentEngine(
                 )
 
                 var assistantText = ""
-                var toolCalls = emptyList<io.github.ehsannarmani.agentx.data.agent.remote.ToolCallDto>()
+                var toolCalls = emptyList<ToolCallDto>()
                 var streamFailed = false
                 var streamFailureError: Throwable? = null
 
@@ -449,12 +453,12 @@ class DefaultAgentEngine(
                                 activeToolCancels.remove(toolCall.id)
                             }
                         } else {
-                            io.github.ehsannarmani.agentx.core.agent.tool.ToolExecutionResult.failure("Tool '$fnName' not found in registry.")
+                            ToolExecutionResult.failure("Tool '$fnName' not found in registry.")
                         }
 
                         if (toolResult.success && fnName == "run_command") {
                             try {
-                                val rootObj = kotlinx.serialization.json.Json.parseToJsonElement(fnArgs).jsonObject
+                                val rootObj = Json.parseToJsonElement(fnArgs).jsonObject
                                 val specifiedDir: String? = rootObj["working_directory"]?.jsonPrimitive?.content
                                 if (!specifiedDir.isNullOrBlank() && specifiedDir != currentWorkDir) {
                                     currentWorkDir = specifiedDir

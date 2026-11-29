@@ -1,5 +1,6 @@
 ﻿package io.github.ehsannarmani.agentx
 
+import io.github.ehsannarmani.agentx.core.agent.context.ContextCompressor
 import io.github.ehsannarmani.agentx.core.agent.context.ConservativeTokenEstimator
 import io.github.ehsannarmani.agentx.core.agent.context.DefaultModelCapabilityRegistry
 import io.github.ehsannarmani.agentx.core.agent.context.ModelCapabilityRegistry
@@ -31,8 +32,14 @@ import io.github.ehsannarmani.agentx.domain.provider.model.ProviderType
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -42,10 +49,10 @@ import org.junit.Test
 class AgentEngineTest {
 
     private val llmClient = mockk<LLMClient>()
-    private val testJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val testJson = Json { ignoreUnknownKeys = true }
     private val toolApprovalPolicy = DefaultToolApprovalPolicy(testJson)
     private val systemPromptBuilder = mockk<SystemPromptBuilder>()
-    private val contextCompressor = mockk<io.github.ehsannarmani.agentx.core.agent.context.ContextCompressor>()
+    private val contextCompressor = mockk<ContextCompressor>()
     private val modelCapabilityRegistry: ModelCapabilityRegistry = DefaultModelCapabilityRegistry()
     private val tokenEstimator = ConservativeTokenEstimator()
     private val sessionRepository = mockk<AgentSessionRepository>(relaxed = true)
@@ -58,7 +65,7 @@ class AgentEngineTest {
         override val definition = ToolDefinition(
             name = "run_command",
             description = "Runs shell command",
-            parametersSchema = kotlinx.serialization.json.JsonObject(emptyMap())
+            parametersSchema = JsonObject(emptyMap())
         )
 
         override suspend fun execute(argumentsJson: String, context: ToolExecutionContext): ToolExecutionResult {
@@ -211,7 +218,7 @@ class AgentEngineTest {
                 waiting = true
                 break
             }
-            kotlinx.coroutines.delay(50)
+            delay(50)
         }
 
         assertTrue("Expected WAITING_FOR_APPROVAL state", waiting)
@@ -227,9 +234,9 @@ class AgentEngineTest {
 
     @Test
     fun interrupt_cancelsExecutionAndSetsInterruptedState() = runBlocking {
-        every { llmClient.streamChatCompletion(any(), any()) } returns kotlinx.coroutines.flow.flow {
+        every { llmClient.streamChatCompletion(any(), any()) } returns flow {
             emit(LLMStreamEvent.TextDelta("Starting work..."))
-            kotlinx.coroutines.awaitCancellation()
+            awaitCancellation()
         }
 
         val job = agentEngine.startTask(
@@ -239,7 +246,7 @@ class AgentEngineTest {
             modelId = "gpt-4o"
         )
 
-        kotlinx.coroutines.delay(100)
+        delay(100)
         agentEngine.interrupt("User cancelled")
         job.join()
 
@@ -287,11 +294,11 @@ class AgentEngineTest {
             override val definition = ToolDefinition(
                 name = "run_command",
                 description = "Slow command",
-                parametersSchema = kotlinx.serialization.json.JsonObject(emptyMap())
+                parametersSchema = JsonObject(emptyMap())
             )
 
             override suspend fun execute(argumentsJson: String, context: ToolExecutionContext): ToolExecutionResult {
-                val stopped = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val stopped = CompletableDeferred<Unit>()
                 context.onRegisterCancelCallback?.invoke {
                     cancelInvoked = true
                     stopped.complete(Unit)
@@ -357,7 +364,7 @@ class AgentEngineTest {
 
         for (i in 1..20) {
             if (engine.state.value == AgentState.EXECUTING_TOOL) break
-            kotlinx.coroutines.delay(50)
+            delay(50)
         }
 
         engine.stopToolExecution("call_slow")

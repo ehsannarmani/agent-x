@@ -4,6 +4,7 @@ import io.github.ehsannarmani.agentx.domain.provider.repository.ModelRepository
 import io.github.ehsannarmani.agentx.domain.provider.repository.ProviderRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -57,7 +58,7 @@ fun parseContextWindow(input: String): Int? {
     }
 }
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class DefaultModelCapabilityRegistry(
     private val modelRepository: ModelRepository? = null,
     private val providerRepository: ProviderRepository? = null,

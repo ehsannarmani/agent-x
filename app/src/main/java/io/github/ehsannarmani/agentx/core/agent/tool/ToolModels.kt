@@ -1,5 +1,6 @@
 ﻿package io.github.ehsannarmani.agentx.core.agent.tool
 
+import io.github.ehsannarmani.agentx.core.linux.daemon.DaemonProcessManager
 import io.github.ehsannarmani.agentx.core.linux.filesystem.LinuxFilesystemManager
 import io.github.ehsannarmani.agentx.core.linux.manager.LinuxRuntimeManager
 import io.github.ehsannarmani.agentx.core.linux.proot.ProotManager
@@ -33,7 +34,7 @@ data class ToolExecutionContext(
     val prootManager: ProotManager,
     val workspace: Workspace? = null,
     val onOutputChunk: ((chunk: String, isStderr: Boolean) -> Unit)? = null,
-    val daemonProcessManager: io.github.ehsannarmani.agentx.core.linux.daemon.DaemonProcessManager? = null,
+    val daemonProcessManager: DaemonProcessManager? = null,
     val onRegisterCancelCallback: ((() -> Unit) -> Unit)? = null
 )
 

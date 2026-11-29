@@ -19,8 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -291,10 +293,10 @@ fun parseMarkdownBlocks(text: String): List<MarkdownBlock> {
  */
 fun buildInlineMarkdown(
     text: String,
-    baseColor: androidx.compose.ui.graphics.Color,
-    linkColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF60A5FA),
-    codeColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF60A5FA),
-    uriHandler: androidx.compose.ui.platform.UriHandler? = null
+    baseColor: Color,
+    linkColor: Color = Color(0xFF60A5FA),
+    codeColor: Color = Color(0xFF60A5FA),
+    uriHandler: UriHandler? = null
 ): AnnotatedString {
     return buildAnnotatedString {
         var cursor = 0

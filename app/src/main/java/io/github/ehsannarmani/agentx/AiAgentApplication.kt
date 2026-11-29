@@ -3,6 +3,7 @@
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import io.github.ehsannarmani.agentx.core.linux.browser.LinuxBrowserBridge
 import io.github.ehsannarmani.agentx.di.appModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -29,7 +30,7 @@ class AiAgentApplication : Application(), Application.ActivityLifecycleCallbacks
             modules(appModule)
         }
 
-        io.github.ehsannarmani.agentx.core.linux.browser.LinuxBrowserBridge.start(this)
+        LinuxBrowserBridge.start(this)
     }
 
     override fun onActivityResumed(activity: Activity) {

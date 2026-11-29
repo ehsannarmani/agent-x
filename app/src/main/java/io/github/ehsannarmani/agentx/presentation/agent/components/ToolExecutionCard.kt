@@ -99,12 +99,20 @@ fun ToolExecutionCard(
                 ToolCardState.RUNNING -> Triple(
                     AppTheme.colors.primary.copy(alpha = 0.14f),
                     AppTheme.colors.primary,
-                    AppIcons.Server
+                    when (activity.toolName) {
+                        "open_url" -> AppIcons.Global
+                        "open_file" -> AppIcons.File
+                        else -> AppIcons.Server
+                    }
                 )
                 ToolCardState.SUCCESS -> Triple(
                     AppTheme.colors.success.copy(alpha = 0.14f),
                     AppTheme.colors.success,
-                    AppIcons.Check
+                    when (activity.toolName) {
+                        "open_url" -> AppIcons.ExternalLink
+                        "open_file" -> AppIcons.File
+                        else -> AppIcons.Check
+                    }
                 )
                 ToolCardState.FAILED -> Triple(
                     AppTheme.colors.error.copy(alpha = 0.14f),
@@ -124,7 +132,11 @@ fun ToolExecutionCard(
                 ToolCardState.PENDING -> Triple(
                     AppTheme.colors.surfaceVariant,
                     AppTheme.colors.textTertiary,
-                    AppIcons.Server
+                    when (activity.toolName) {
+                        "open_url" -> AppIcons.Global
+                        "open_file" -> AppIcons.File
+                        else -> AppIcons.Server
+                    }
                 )
             }
 

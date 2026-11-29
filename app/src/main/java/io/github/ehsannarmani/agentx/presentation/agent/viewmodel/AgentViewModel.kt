@@ -5,6 +5,7 @@ import io.github.ehsannarmani.agentx.core.agent.engine.AgentEngine
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentEvent
 import io.github.ehsannarmani.agentx.core.agent.engine.AgentState
 import io.github.ehsannarmani.agentx.core.utils.DiffUtils
+import io.github.ehsannarmani.agentx.data.agent.local.AgentSessionEntity
 import kotlinx.serialization.json.contentOrNull
 import io.github.ehsannarmani.agentx.core.utils.TitleUtils
 import io.github.ehsannarmani.agentx.data.agent.remote.ChatCompletionRequestDto
@@ -55,7 +56,7 @@ class AgentViewModel(
     private var eventsJob: Job? = null
     private var streamingTextJob: Job? = null
     private var sessionsJob: Job? = null
-    private var rawWorkspaceConversations: List<io.github.ehsannarmani.agentx.data.agent.local.AgentSessionEntity> = emptyList()
+    private var rawWorkspaceConversations: List<AgentSessionEntity> = emptyList()
     private var sessionIdsWithMessages: Set<String> = emptySet()
 
     init {
@@ -1130,7 +1131,7 @@ class AgentViewModel(
                 }
             }
 
-            val isEngineRunningForThisSession = (agentEngine.state.value != io.github.ehsannarmani.agentx.core.agent.engine.AgentState.IDLE) &&
+            val isEngineRunningForThisSession = (agentEngine.state.value != AgentState.IDLE) &&
                 (agentEngine.activeSessionId.value == sessionId || currentState.sessionId == sessionId)
 
             if (session.status != "RUNNING" && !isEngineRunningForThisSession) {

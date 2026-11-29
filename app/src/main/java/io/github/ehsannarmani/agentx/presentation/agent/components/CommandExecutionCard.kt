@@ -78,6 +78,7 @@ import io.github.ehsannarmani.agentx.core.designsystem.typography.UbuntuMono
 import io.github.ehsannarmani.agentx.presentation.agent.model.TimelineItem
 import io.github.ehsannarmani.agentx.presentation.agent.model.ToolCardState
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @Composable
 fun CommandExecutionCard(
@@ -597,7 +598,7 @@ internal fun summarizeCommand(command: String): String {
 internal fun formatDurationMs(durationMs: Long): String {
     return if (durationMs >= 1000L) {
         val seconds = durationMs / 1000.0
-        String.format(java.util.Locale.US, "%.1fs", seconds)
+        String.format(Locale.US, "%.1fs", seconds)
     } else {
         "${durationMs}ms"
     }

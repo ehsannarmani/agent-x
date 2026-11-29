@@ -1,5 +1,7 @@
 ﻿package io.github.ehsannarmani.agentx.core.utils
 
+import java.net.URI
+
 /**
  * Utilities for URL validation and normalization.
  */
@@ -14,7 +16,7 @@ object UrlUtils {
             return false
         }
         return runCatching {
-            val javaUrl = java.net.URI(trimmed).toURL()
+            val javaUrl = URI(trimmed).toURL()
             javaUrl.host.isNotBlank()
         }.getOrDefault(false)
     }

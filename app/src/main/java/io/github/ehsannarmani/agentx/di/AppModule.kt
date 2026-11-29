@@ -14,6 +14,8 @@ import io.github.ehsannarmani.agentx.core.agent.prompt.SystemPromptBuilder
 import io.github.ehsannarmani.agentx.core.agent.tool.DefaultToolApprovalPolicy
 import io.github.ehsannarmani.agentx.core.agent.tool.DefaultToolRegistry
 import io.github.ehsannarmani.agentx.core.agent.tool.ListFilesTool
+import io.github.ehsannarmani.agentx.core.agent.tool.OpenFileTool
+import io.github.ehsannarmani.agentx.core.agent.tool.OpenUrlTool
 import io.github.ehsannarmani.agentx.core.agent.tool.ReadFileTool
 import io.github.ehsannarmani.agentx.core.agent.tool.RunCommandTool
 import io.github.ehsannarmani.agentx.core.agent.tool.SearchFilesTool
@@ -271,6 +273,8 @@ val appModule = module {
     single { ListFilesTool(json = get()) }
     single { SearchFilesTool(json = get()) }
     single { StopDaemonTool(json = get()) }
+    single { OpenFileTool(context = androidContext(), json = get()) }
+    single { OpenUrlTool(context = androidContext(), json = get()) }
     single<ToolRegistry> {
         DefaultToolRegistry(
             listOf(
@@ -279,7 +283,9 @@ val appModule = module {
                 get<WriteFileTool>(),
                 get<ListFilesTool>(),
                 get<SearchFilesTool>(),
-                get<StopDaemonTool>()
+                get<StopDaemonTool>(),
+                get<OpenFileTool>(),
+                get<OpenUrlTool>()
             )
         )
     }

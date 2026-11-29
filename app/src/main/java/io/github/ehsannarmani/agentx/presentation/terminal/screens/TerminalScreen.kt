@@ -2,6 +2,8 @@
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.KeyEvent
@@ -28,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.res.ResourcesCompat
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,10 +103,10 @@ fun TerminalScreen(
     var terminalViewRef by remember { mutableStateOf<TerminalView?>(null) }
     val currentCtrlActive by rememberUpdatedState(state.isCtrlActive)
     val currentAltActive by rememberUpdatedState(state.isAltActive)
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val terminalTypeface = remember(context) {
         runCatching {
-            androidx.core.content.res.ResourcesCompat.getFont(context, io.github.ehsannarmani.agentx.R.font.ubuntu_mono)
+            ResourcesCompat.getFont(context, R.font.ubuntu_mono)
         }.getOrNull() ?: Typeface.MONOSPACE
     }
 
@@ -129,8 +133,8 @@ fun TerminalScreen(
                             if (!word.isNullOrBlank()) {
                                 val cleanWord = word.trim().trim('\'', '"', '(', ')', '<', '>', '[', ']', '`', ',', ';')
                                 if (cleanWord.startsWith("http://") || cleanWord.startsWith("https://")) {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(cleanWord)).apply {
-                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(cleanWord)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     }
                                     context.startActivity(intent)
                                     return

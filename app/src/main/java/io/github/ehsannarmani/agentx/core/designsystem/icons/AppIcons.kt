@@ -22,6 +22,12 @@ object AppIcons {
     val Refresh: ImageVector get() = Iconsax.Linear.Refresh
     val Settings: ImageVector get() = Iconsax.Linear.SettingTwo
     val Trash: ImageVector get() = Iconsax.Linear.Trash
+    val Edit: ImageVector get() = Iconsax.Linear.Edit
+    val EditTwo: ImageVector get() = Iconsax.Linear.EditTwo
+    val Share: ImageVector get() = Iconsax.Linear.Share
+    val ExternalLink: ImageVector get() = Iconsax.Linear.ExportSquare
+    val Global: ImageVector get() = Iconsax.Linear.Global
+    val Android: ImageVector get() = Iconsax.Linear.Android
     val Copy: ImageVector get() = Iconsax.Linear.Copy
     val Play: ImageVector get() = Iconsax.Linear.Play
 

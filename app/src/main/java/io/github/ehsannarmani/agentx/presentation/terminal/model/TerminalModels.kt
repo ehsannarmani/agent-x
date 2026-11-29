@@ -3,11 +3,12 @@
 import io.github.ehsannarmani.agentx.core.linux.manager.RuntimeState
 import io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile
 import io.github.ehsannarmani.agentx.core.linux.terminal.TerminalKey
+import io.github.ehsannarmani.agentx.core.linux.terminal.TerminalSession
 
 data class TerminalUiState(
     val runtimeState: RuntimeState = RuntimeState.Uninitialized,
     val activeProfile: RuntimeProfile? = null,
-    val activeSession: io.github.ehsannarmani.agentx.core.linux.terminal.TerminalSession? = null,
+    val activeSession: TerminalSession? = null,
     val transcriptLines: List<String> = emptyList(),
     val isSessionRunning: Boolean = false,
     val commandInput: String = "",

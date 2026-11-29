@@ -1,5 +1,6 @@
 ﻿package io.github.ehsannarmani.agentx.core.linux.proot
 
+import io.github.ehsannarmani.agentx.core.linux.browser.LinuxBrowserBridge
 import io.github.ehsannarmani.agentx.core.linux.environment.LinuxEnvironmentManager
 import io.github.ehsannarmani.agentx.core.linux.filesystem.LinuxFilesystemManager
 import io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile
@@ -83,7 +84,7 @@ class DefaultProotManager(
 
         ensureGuestToolsConfigured(profile, tempDir)
         try {
-            io.github.ehsannarmani.agentx.core.linux.browser.LinuxBrowserBridge.setTempDir(tempDir)
+            LinuxBrowserBridge.setTempDir(tempDir)
         } catch (_: Throwable) {}
 
         val guestWorkDir = workingDirectory

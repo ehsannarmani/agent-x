@@ -33,6 +33,7 @@ import io.github.ehsannarmani.agentx.core.designsystem.preview.ThemePreviews
 import io.github.ehsannarmani.agentx.core.designsystem.theme.AppTheme
 import io.github.ehsannarmani.agentx.domain.provider.model.ModelInfo
 import io.github.ehsannarmani.agentx.domain.provider.model.ProviderConfig
+import io.github.ehsannarmani.agentx.domain.provider.model.ProviderType
 
 @Composable
 fun MainScreen(
@@ -252,7 +253,7 @@ fun MainScreenPreview() {
             providerConfig = ProviderConfig(
                 id = "openai",
                 name = "OpenRouter",
-                type = io.github.ehsannarmani.agentx.domain.provider.model.ProviderType.CUSTOM_OPENAI,
+                type = ProviderType.CUSTOM_OPENAI,
                 baseUrl = "https://openrouter.ai/api/v1",
                 apiKey = "sk-..."
             ),

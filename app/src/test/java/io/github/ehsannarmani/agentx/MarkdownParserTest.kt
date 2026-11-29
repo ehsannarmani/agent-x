@@ -1,5 +1,7 @@
 ﻿package io.github.ehsannarmani.agentx
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.LinkAnnotation
 import io.github.ehsannarmani.agentx.core.designsystem.components.markdown.MarkdownBlock
 import io.github.ehsannarmani.agentx.core.designsystem.components.markdown.buildInlineMarkdown
 import io.github.ehsannarmani.agentx.core.designsystem.components.markdown.parseMarkdownBlocks
@@ -82,13 +84,13 @@ class MarkdownParserTest {
     @Test
     fun buildInlineMarkdown_parsesLinksAndFormatting() {
         val text = "Visit [Google](https://google.com) or check https://example.com for **bold** and `code`."
-        val annotated = buildInlineMarkdown(text, androidx.compose.ui.graphics.Color.White)
+        val annotated = buildInlineMarkdown(text, Color.White)
         
         // Ensure text is preserved and annotated
         assertTrue(annotated.text.contains("Visit Google or check https://example.com for bold and  code ."))
         val linkAnnotations = annotated.getLinkAnnotations(0, annotated.length)
         assertEquals(2, linkAnnotations.size)
-        assertEquals("https://google.com", (linkAnnotations[0].item as androidx.compose.ui.text.LinkAnnotation.Url).url)
-        assertEquals("https://example.com", (linkAnnotations[1].item as androidx.compose.ui.text.LinkAnnotation.Url).url)
+        assertEquals("https://google.com", (linkAnnotations[0].item as LinkAnnotation.Url).url)
+        assertEquals("https://example.com", (linkAnnotations[1].item as LinkAnnotation.Url).url)
     }
 }

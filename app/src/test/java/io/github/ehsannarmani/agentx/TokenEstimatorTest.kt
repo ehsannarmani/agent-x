@@ -6,6 +6,7 @@ import io.github.ehsannarmani.agentx.data.agent.remote.FunctionCallDto
 import io.github.ehsannarmani.agentx.data.agent.remote.FunctionDefinitionDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ToolCallDto
 import io.github.ehsannarmani.agentx.data.agent.remote.ToolDefinitionDto
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,7 +69,7 @@ class TokenEstimatorTest {
                 function = FunctionDefinitionDto(
                     name = "run_command",
                     description = "Execute a command in bash",
-                    parameters = kotlinx.serialization.json.JsonObject(emptyMap())
+                    parameters = JsonObject(emptyMap())
                 )
             )
         )

@@ -1,6 +1,7 @@
 ﻿package io.github.ehsannarmani.agentx.core.linux.terminal.pty
 
 import android.os.ParcelFileDescriptor
+import android.os.Process as AndroidProcess
 import io.github.ehsannarmani.agentx.core.linux.terminal.TerminalProcess
 import timber.log.Timber
 import java.io.File
@@ -171,7 +172,7 @@ private class NativePtyTerminalProcess(
                 pfd?.close() ?: NativePty.close(masterFd)
             } catch (_: Throwable) {}
             try {
-                android.os.Process.sendSignal(pid, 9) // SIGKILL
+                AndroidProcess.sendSignal(pid, 9) // SIGKILL
             } catch (_: Throwable) {}
         }
     }

@@ -1,6 +1,7 @@
 ﻿package io.github.ehsannarmani.agentx
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +14,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,6 +33,7 @@ import io.github.ehsannarmani.agentx.presentation.onboarding.screens.OnboardingS
 import io.github.ehsannarmani.agentx.presentation.onboarding.viewmodel.OnboardingViewModel
 import io.github.ehsannarmani.agentx.presentation.settings.screens.SettingsScreen
 import io.github.ehsannarmani.agentx.presentation.settings.viewmodel.SettingsViewModel
+import io.github.ehsannarmani.agentx.presentation.terminal.model.TerminalIntent
 import io.github.ehsannarmani.agentx.presentation.terminal.screens.TerminalScreen
 import io.github.ehsannarmani.agentx.presentation.terminal.viewmodel.TerminalViewModel
 import io.github.ehsannarmani.agentx.presentation.workspace.model.WorkspaceEffect
@@ -76,9 +80,9 @@ class MainActivity : ComponentActivity() {
                             composable<AppRoute.Onboarding> {
                                 val onboardingViewModel: OnboardingViewModel = koinViewModel()
                                 val state by onboardingViewModel.uiState.collectAsStateWithLifecycle()
-                                val context = androidx.compose.ui.platform.LocalContext.current
+                                val context = LocalContext.current
 
-                                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                                LifecycleResumeEffect(Unit) {
                                     onboardingViewModel.refreshStoragePermission()
                                     onboardingViewModel.refreshNotificationPermission()
                                     onPauseOrDispose { }
@@ -96,7 +100,7 @@ class MainActivity : ComponentActivity() {
                                                 context.startActivity(effect.intent)
                                             }
                                             is OnboardingEffect.ShowToast -> {
-                                                android.widget.Toast.makeText(context, effect.message, android.widget.Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
@@ -111,9 +115,9 @@ class MainActivity : ComponentActivity() {
                             composable<AppRoute.Workspaces> {
                                 val workspaceViewModel: WorkspaceViewModel = koinViewModel()
                                 val workspaceState by workspaceViewModel.uiState.collectAsStateWithLifecycle()
-                                val context = androidx.compose.ui.platform.LocalContext.current
+                                val context = LocalContext.current
 
-                                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                                LifecycleResumeEffect(Unit) {
                                     workspaceViewModel.handleIntent(WorkspaceIntent.CheckPermission)
                                     onPauseOrDispose { }
                                 }
@@ -131,7 +135,7 @@ class MainActivity : ComponentActivity() {
                                                 navController.navigate(AppRoute.Terminal(effect.workspaceId, effect.workingDirectory))
                                             }
                                             is WorkspaceEffect.ShowToast -> {
-                                                android.widget.Toast.makeText(context, effect.message, android.widget.Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
@@ -176,7 +180,7 @@ class MainActivity : ComponentActivity() {
 
                                 LaunchedEffect(route.workspaceId, route.workingDirectory) {
                                     terminalViewModel.handleIntent(
-                                        io.github.ehsannarmani.agentx.presentation.terminal.model.TerminalIntent.InitSession(
+                                        TerminalIntent.InitSession(
                                             workspaceId = route.workspaceId,
                                             workingDirectory = route.workingDirectory
                                         )
@@ -198,9 +202,9 @@ class MainActivity : ComponentActivity() {
                                 val linuxRuntimeState by settingsViewModel.linuxRuntimeState.collectAsStateWithLifecycle()
                                 val hasStoragePermission by settingsViewModel.hasStoragePermission.collectAsStateWithLifecycle()
                                 val hasNotificationPermission by settingsViewModel.hasNotificationPermission.collectAsStateWithLifecycle()
-                                val context = androidx.compose.ui.platform.LocalContext.current
+                                val context = LocalContext.current
 
-                                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                                LifecycleResumeEffect(Unit) {
                                     settingsViewModel.refreshPermission()
                                     onPauseOrDispose { }
                                 }

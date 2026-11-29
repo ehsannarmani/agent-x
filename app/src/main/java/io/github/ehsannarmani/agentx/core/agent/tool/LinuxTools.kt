@@ -2,10 +2,13 @@
 
 import io.github.ehsannarmani.agentx.core.linux.profile.RuntimeProfile
 import io.github.ehsannarmani.agentx.core.utils.DiffUtils
+import io.github.ehsannarmani.agentx.domain.workspace.model.Workspace
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -52,8 +55,8 @@ class RunCommandTool(
                 }
             }
             putJsonArray("required") {
-                add(kotlinx.serialization.json.JsonPrimitive("command"))
-                add(kotlinx.serialization.json.JsonPrimitive("title"))
+                add("command")
+                add("title")
             }
         }
     )
@@ -216,7 +219,7 @@ class RunCommandTool(
                     output = output.trim(),
                     durationMs = System.currentTimeMillis() - startTime
                 )
-            } catch (c: kotlinx.coroutines.CancellationException) {
+            } catch (c: CancellationException) {
                 if (daemonProcess?.isAlive == true) daemonProcess.destroyForcibly()
                 throw c
             } catch (t: Throwable) {
@@ -287,7 +290,7 @@ class RunCommandTool(
 
                 outputReader.join(500)
 
-            } catch (c: kotlinx.coroutines.CancellationException) {
+            } catch (c: CancellationException) {
                 if (runningProcess?.isAlive == true) runningProcess?.destroyForcibly()
                 throw c
             } catch (t: Throwable) {
@@ -407,7 +410,7 @@ class ReadFileTool(
                 }
             }
             putJsonArray("required") {
-                add(kotlinx.serialization.json.JsonPrimitive("path"))
+                add("path")
             }
         }
     )
@@ -501,8 +504,8 @@ class WriteFileTool(
                 }
             }
             putJsonArray("required") {
-                add(kotlinx.serialization.json.JsonPrimitive("path"))
-                add(kotlinx.serialization.json.JsonPrimitive("content"))
+                add("path")
+                add("content")
             }
         }
     )
@@ -679,7 +682,7 @@ class SearchFilesTool(
                 }
             }
             putJsonArray("required") {
-                add(kotlinx.serialization.json.JsonPrimitive("query"))
+                add("query")
             }
         }
     )
@@ -757,11 +760,11 @@ class SearchFilesTool(
  * Resolves a guest path (e.g. "/storage/emulated/0/project/main.py", "/workspace/main.py", or "main.py") to its real location.
  * When pointing to the workspace or /workspace, maps directly to hostPath.
  */
-private fun resolveGuestFile(
+internal fun resolveGuestFile(
     rootfsDir: File,
     guestPath: String,
     currentWorkingDir: String,
-    workspace: io.github.ehsannarmani.agentx.domain.workspace.model.Workspace? = null
+    workspace: Workspace? = null
 ): File {
     val normalizedGuest = guestPath.replace('\\', '/')
     val effectiveGuest = if (normalizedGuest.startsWith("/")) {

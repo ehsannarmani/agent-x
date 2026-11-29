@@ -446,7 +446,6 @@ fun WorkspaceCard(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StatusBadge(
@@ -454,7 +453,7 @@ fun WorkspaceCard(
                         type = StatusType.Neutral
                     )
                     IconButton(
-                        icon = AppIcons.Code,
+                        icon = AppIcons.Edit,
                         contentDescription = stringResource(R.string.workspaces_rename),
                         onClick = onRename
                     )
